@@ -23,6 +23,7 @@
 		unit: 'kg',
 		refYear: null,
 		coefAuto: true,
+		marginSaved: false,  // резерв на екрані - збережений, а не набраний вручну
 		chart: null,
 		highlight: null      // [[startIdx,endIdx],…] - підсвітка відрізка на графіку
 	};
@@ -89,10 +90,11 @@
 	function applyTuning() {
 		if ( ! state.data || ! state.refYear ) { return; }
 		var t = state.data.tuning && state.data.tuning[ targetId() + ':' + state.refYear ];
+		$( '.ole-fc-margin' ).val( C.marginFor( t, $( '.ole-fc-margin' ).val(), state.marginSaved, ORDELIST_FC.margin ) );
+		state.marginSaved = !! t;
 		if ( ! t ) { return; }
 		state.coefAuto = false;
 		$( '.ole-fc-coef' ).val( t.coef );
-		$( '.ole-fc-margin' ).val( t.margin );
 	}
 	function yearsOf( s ) {
 		var ys = [];
@@ -178,6 +180,7 @@
 			if ( r && r.success ) {
 				data.tuning = data.tuning || {};
 				data.tuning[ sent.target + ':' + sent.year ] = { coef: sent.coef, margin: sent.margin };
+				if ( data === state.data && sent.year === state.refYear ) { state.marginSaved = true; } // могли вибрати інше, поки зберігалось
 				$btn.text( ORDELIST_FC.i18n.saved );
 				setTimeout( function () { $btn.text( ORDELIST_FC.i18n.save ); }, 1500 );
 			} else {
@@ -188,7 +191,7 @@
 	} );
 	$( document ).on( 'input', '.ole-fc-coef', function () { state.coefAuto = false; recalcPanel(); } );
 	$( document ).on( 'click', '.ole-fc-coef-auto', function () { state.coefAuto = true; recalcPanel(); } );
-	$( document ).on( 'input', '.ole-fc-margin', recalcPanel );
+	$( document ).on( 'input', '.ole-fc-margin', function () { state.marginSaved = false; recalcPanel(); } );
 	$( document ).on( 'change', '.ole-fc-start, .ole-fc-end', recalcPanel );
 	// Пресети якоряться на КІНЦЕВІЙ даті (за замовчуванням - сьогодні): назад на N днів
 	// або до 1 січня того ж року ("з початку року").

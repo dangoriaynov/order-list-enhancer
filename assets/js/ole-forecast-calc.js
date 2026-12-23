@@ -115,6 +115,13 @@
 		return refSliceSum * coefficient * ( 1 + marginPct / 100 );
 	};
 
+	// Резерв після зміни цілі чи року: збережений для неї; інакше набраний вручну лишається,
+	// а чужий збережений (shownIsSaved) поступається типовому.
+	C.marginFor = function ( saved, shown, shownIsSaved, fallback ) {
+		if ( saved ) { return saved.margin; }
+		return shownIsSaved ? fallback : shown;
+	};
+
 	// Кількість у вибраних одиницях; null - без ваги в кілограмах не порахувати.
 	C.inUnit = function ( qty, unit, weight ) {
 		if ( 'kg' !== unit ) { return qty; }
