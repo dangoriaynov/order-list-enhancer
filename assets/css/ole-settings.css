@@ -28,7 +28,9 @@
 /* ---- On/off switch (wraps a real checkbox) ---- */
 .ole-switch { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
 .ole-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+/* inline-block: under 783px WordPress makes the label inline-block too, and a bare span has no width there. */
 .ole-switch .ole-slider {
+	display: inline-block; vertical-align: middle;
 	width: 40px; height: 22px; background: #c3c4c7; border-radius: 22px; transition: background .15s; position: relative;
 }
 .ole-switch .ole-slider::before {

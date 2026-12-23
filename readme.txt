@@ -86,6 +86,7 @@ No. It only reads orders in your admin and renders the UI locally.
 
 = 1.0.80 =
 * New settings for print consumables: turn off the "time to print" admin banner, the low-stock email, or both. Stock keeps being tracked either way. Both are on by default.
+* Fixed: on phones and tablets the on/off switches inside the settings cards were invisible and could not be tapped.
 
 = 1.0.79 =
 * New setting: fold the orders-list search box and filter row behind one toggle. Every plugin that ships an orders filter adds it to the same line, so on a busy shop that line wraps over half the screen above every list. The fold opens by itself when a search or a filter is actually in use - paging, sorting and the status tabs do not count - and remembers whether you left it open. Off by default.
