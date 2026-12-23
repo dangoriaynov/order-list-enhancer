@@ -89,3 +89,12 @@ it( 'retrying the payment of the same order is not a second order', function () 
 	$order = placed( array( array( $p ) ), 2, array( 'status' => 'pending' ) );
 	same( '', submit( array( array( $p ) ), '0888123456', $order->get_id() ), 'refusal' );
 } );
+
+it( 'a busy shop does not push the first order out of sight', function () {
+	$p = product();
+	placed( array( array( $p, 2 ) ), 4 );
+	for ( $i = 0; $i < 31; $i++ ) {
+		order( array(), array( 'billing_phone' => '0877' . sprintf( '%06d', $i ), 'date_created' => time() - 60 ) );
+	}
+	contains( 'OLEDUP|', submit( array( array( $p, 2 ) ) ), 'question' );
+} );

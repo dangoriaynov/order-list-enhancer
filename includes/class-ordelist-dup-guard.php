@@ -135,7 +135,7 @@ class ORDELIST_Dup_Guard {
 		$since  = time() - self::window_min() * 60;
 		$orders = wc_get_orders(
 			array(
-				'limit'        => 30,
+				'limit'        => 300, // the time window is the real bound
 				'orderby'      => 'date',
 				'order'        => 'DESC',
 				'type'         => 'shop_order',
