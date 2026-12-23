@@ -29,6 +29,7 @@ define( 'ORDELIST_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ORDELIST_URL', plugin_dir_url( __FILE__ ) );
 
 require_once ORDELIST_DIR . 'includes/class-ordelist-settings.php';
+require_once ORDELIST_DIR . 'includes/class-ordelist-admin-page.php';
 require_once ORDELIST_DIR . 'includes/class-ordelist-settings-page.php';
 require_once ORDELIST_DIR . 'includes/class-ordelist-duplicates.php';
 require_once ORDELIST_DIR . 'includes/class-ordelist-shipping.php';
@@ -42,6 +43,7 @@ require_once ORDELIST_DIR . 'includes/class-ordelist-phone-checkout.php';
 require_once ORDELIST_DIR . 'includes/class-ordelist-delivery-notice.php';
 require_once ORDELIST_DIR . 'includes/class-ordelist-dup-guard.php';
 require_once ORDELIST_DIR . 'includes/class-ordelist-order-lock.php';
+require_once ORDELIST_DIR . 'includes/class-ordelist-order-events.php';
 require_once ORDELIST_DIR . 'includes/class-ordelist-print-stock-calc.php';
 require_once ORDELIST_DIR . 'includes/class-ordelist-print-stock-store.php';
 require_once ORDELIST_DIR . 'includes/class-ordelist-print-stock.php';

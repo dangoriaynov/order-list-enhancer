@@ -7,9 +7,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Власна сторінка налаштувань (WooCommerce → Order List Enhancer) з AJAX-збереженням.
  * Кожна фіча має свій перемикач; зберігається без перезавантаження сторінки.
  */
-class ORDELIST_Settings_Page {
+class ORDELIST_Settings_Page extends ORDELIST_Admin_Page {
 
-	const SLUG = 'ordelist-settings';
+	const SLUG  = 'ordelist-settings';
+	const NONCE = 'ordelist_save_settings';
 
 	/** Дозволені теги для wp_kses при echo готових контролів (escape late). */
 	private const KSES_SWITCH = array(
@@ -30,42 +31,30 @@ class ORDELIST_Settings_Page {
 		),
 	);
 
-	public function __construct() {
-		add_action( 'admin_menu', array( $this, 'menu' ) );
-		add_action( 'admin_enqueue_scripts', array( $this, 'assets' ) );
-		add_action( 'wp_ajax_ordelist_save_settings', array( $this, 'ajax_save' ) );
-		add_action( 'wp_ajax_ordelist_refresh_nonce', array( $this, 'ajax_refresh_nonce' ) );
-		add_filter( 'plugin_action_links_' . plugin_basename( ORDELIST_FILE ), array( $this, 'action_links' ) );
+	public static function init() {
+		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
+		add_action( 'wp_ajax_ordelist_save_settings', array( __CLASS__, 'ajax_save' ) );
+		add_action( 'wp_ajax_ordelist_refresh_nonce', array( __CLASS__, 'ajax_refresh_nonce' ) );
+		add_filter( 'plugin_action_links_' . plugin_basename( ORDELIST_FILE ), array( __CLASS__, 'action_links' ) );
 	}
 
 	/**
 	 * Бърза връзка „Настройки" на екрана с плъгините.
 	 */
-	public function action_links( $links ) {
+	public static function action_links( $links ) {
 		$url      = admin_url( 'admin.php?page=' . self::SLUG );
 		$settings = '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Settings', 'ordelist' ) . '</a>';
 		array_unshift( $links, $settings );
 		return $links;
 	}
 
-	public function menu() {
-		add_submenu_page(
-			'woocommerce',
-			__( 'Order List Enhancer', 'ordelist' ),
-			__( 'Order List Enhancer', 'ordelist' ),
-			'manage_woocommerce',
-			self::SLUG,
-			array( $this, 'render' )
-		);
+	public static function menu() {
+		self::add_to_menu( __( 'Order List Enhancer', 'ordelist' ) );
 	}
 
-	private function is_settings_screen() {
-		$s = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		return $s && false !== strpos( (string) $s->id, self::SLUG );
-	}
-
-	public function assets() {
-		if ( ! $this->is_settings_screen() ) {
+	public static function assets() {
+		if ( ! self::is_screen() ) {
 			return;
 		}
 		wp_enqueue_style( 'wp-color-picker' );
@@ -80,7 +69,7 @@ class ORDELIST_Settings_Page {
 			'ORDELIST_SETTINGS',
 			array(
 				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-				'nonce'   => wp_create_nonce( 'ordelist_save_settings' ),
+				'nonce'   => wp_create_nonce( self::NONCE ),
 				'i18n'    => array(
 					'saving'  => __( 'Saving…', 'ordelist' ),
 					'saved'   => __( 'Saved.', 'ordelist' ),
@@ -150,30 +139,49 @@ class ORDELIST_Settings_Page {
 
 	/**
 	 * Відкриває картку фічі.
-	 * @param string     $title
-	 * @param string     $help   довгий опис у tooltip ('' = без іконки)
-	 * @param array|null $switch ['name'=>string,'checked'=>bool] для перемикача в шапці, або null
+	 *
+	 * @param string $help   Довгий опис у tooltip.
+	 * @param array  $o      Налаштування; потрібні лише картці з перемикачем.
+	 * @param string $switch Ключ налаштування, яке вмикає всю картку; '' = без перемикача.
 	 */
-	private static function card_open( $title, $help = '', $switch = null ) {
-		if ( is_array( $switch ) ) {
-			printf( '<div class="ole-card" data-switch="%s">', esc_attr( $switch['name'] ) );
-		} else {
-			echo '<div class="ole-card">';
-		}
+	private static function card_open( $title, $help, $o = array(), $switch = '' ) {
+		echo '' === $switch ? '<div class="ole-card">' : '<div class="ole-card" data-switch="' . esc_attr( $switch ) . '">';
 		echo '<div class="ole-card-head">';
 		echo '<h2 class="ole-card-title">' . esc_html( $title ) . '</h2>';
 		echo wp_kses( self::help_html( $help ), self::KSES_HELP );
-		if ( is_array( $switch ) ) {
-			echo wp_kses( self::switch_html( $switch['name'], (bool) $switch['checked'], $title ), self::KSES_SWITCH );
+		if ( '' !== $switch ) {
+			echo wp_kses( self::switch_html( $switch, ORDELIST_Settings::is_yes( $o, $switch ), $title ), self::KSES_SWITCH );
 		}
 		echo '</div><div class="ole-card-body">';
+	}
+
+	/** Рядок таблиці з перемикачем yes/no. */
+	private static function switch_row( $o, $name, $title, $text ) {
+		?>
+		<tr>
+			<th scope="row"><?php echo esc_html( $title ); ?></th>
+			<td><?php echo wp_kses( self::switch_html( $name, ORDELIST_Settings::is_yes( $o, $name ), $text ), self::KSES_SWITCH ); ?> <?php echo esc_html( $text ); ?></td>
+		</tr>
+		<?php
+	}
+
+	/** Рядок таблиці з числом; межі - з ORDELIST_Settings::LIMITS. */
+	private static function number_row( $o, $name, $title, $help, $step = 1 ) {
+		list( $min, $max ) = ORDELIST_Settings::LIMITS[ $name ];
+		?>
+		<tr>
+			<th scope="row"><?php echo esc_html( $title ); ?></th>
+			<td><input type="number" name="<?php echo esc_attr( $name ); ?>" min="<?php echo esc_attr( (string) $min ); ?>" max="<?php echo esc_attr( (string) $max ); ?>" step="<?php echo esc_attr( (string) $step ); ?>" value="<?php echo esc_attr( (string) $o[ $name ] ); ?>"/>
+			<p class="description"><?php echo esc_html( $help ); ?></p></td>
+		</tr>
+		<?php
 	}
 
 	private static function card_close() {
 		echo '</div></div>';
 	}
 
-	public function render() {
+	public static function render() {
 		$o = ORDELIST_Settings::get();
 		?>
 		<div class="wrap">
@@ -191,10 +199,10 @@ class ORDELIST_Settings_Page {
 					);
 					?>
 					<div class="ole-tabpanels">
-						<div class="ole-tabpanel" id="orders" role="tabpanel"><?php $this->render_tab_orders( $o ); ?></div>
-						<div class="ole-tabpanel" id="checkout" role="tabpanel"><?php $this->render_tab_checkout( $o ); ?></div>
-						<div class="ole-tabpanel" id="inventory" role="tabpanel"><?php $this->render_tab_inventory( $o ); ?></div>
-						<div class="ole-tabpanel" id="phone" role="tabpanel"><?php $this->render_tab_phone( $o ); ?></div>
+						<div class="ole-tabpanel" id="orders" role="tabpanel"><?php self::render_tab_orders( $o ); ?></div>
+						<div class="ole-tabpanel" id="checkout" role="tabpanel"><?php self::render_tab_checkout( $o ); ?></div>
+						<div class="ole-tabpanel" id="inventory" role="tabpanel"><?php self::render_tab_inventory( $o ); ?></div>
+						<div class="ole-tabpanel" id="phone" role="tabpanel"><?php self::render_tab_phone( $o ); ?></div>
 					</div>
 				</div>
 				<div class="ole-savebar">
@@ -206,7 +214,7 @@ class ORDELIST_Settings_Page {
 		<?php
 	}
 
-	private function render_tab_orders( $o ) {
+	private static function render_tab_orders( $o ) {
 		$rules = $o['ship_rules'];
 		if ( empty( $rules ) ) {
 			$rules = array(
@@ -221,18 +229,13 @@ class ORDELIST_Settings_Page {
 		self::card_open(
 			__( 'Repeat customers', 'ordelist' ),
 			__( 'Outline & badge orders from the same customer in the list, with a details modal. Choose how a match is decided and how far back to scan.', 'ordelist' ),
-			array( 'name' => 'dup_enabled', 'checked' => ORDELIST_Settings::is_yes( $o, 'dup_enabled' ) )
+			$o,
+			'dup_enabled'
 		);
 		?>
 		<table class="form-table"><tbody>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Row coloring', 'ordelist' ); ?></th>
-				<td><?php echo wp_kses( self::switch_html( 'dup_color_enabled', ORDELIST_Settings::is_yes( $o, 'dup_color_enabled' ), __( 'Outline and tint the rows of a repeat customer.', 'ordelist' ) ), self::KSES_SWITCH ); ?> <?php esc_html_e( 'Outline and tint the rows of a repeat customer.', 'ordelist' ); ?></td>
-			</tr>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Customer badge', 'ordelist' ); ?></th>
-				<td><?php echo wp_kses( self::switch_html( 'dup_badge_enabled', ORDELIST_Settings::is_yes( $o, 'dup_badge_enabled' ), __( 'Show the customer badge, which opens the list of their orders.', 'ordelist' ) ), self::KSES_SWITCH ); ?> <?php esc_html_e( 'Show the customer badge, which opens the list of their orders.', 'ordelist' ); ?></td>
-			</tr>
+			<?php self::switch_row( $o, 'dup_color_enabled', __( 'Row coloring', 'ordelist' ), __( 'Outline and tint the rows of a repeat customer.', 'ordelist' ) ); ?>
+			<?php self::switch_row( $o, 'dup_badge_enabled', __( 'Customer badge', 'ordelist' ), __( 'Show the customer badge, which opens the list of their orders.', 'ordelist' ) ); ?>
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Match mode', 'ordelist' ); ?></th>
 				<td>
@@ -244,35 +247,20 @@ class ORDELIST_Settings_Page {
 					</select>
 				</td>
 			</tr>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Scan limit', 'ordelist' ); ?></th>
-				<td><input type="number" name="scan_limit" min="100" max="5000" step="100" value="<?php echo esc_attr( $o['scan_limit'] ); ?>"/>
-				<p class="description"><?php esc_html_e( 'How many of the newest orders (all statuses) are scanned on every list load. Allowed range 100-5000, default 1500. An empty or out-of-range value is clamped when saving - empty becomes 100, not unlimited.', 'ordelist' ); ?></p></td>
-			</tr>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Duplicate window (days)', 'ordelist' ); ?></th>
-				<td><input type="number" name="dup_window_days" min="1" max="60" step="1" value="<?php echo esc_attr( $o['dup_window_days'] ); ?>"/>
-				<p class="description"><?php esc_html_e( 'Two orders from the same customer within this many days (or 2+ still in processing) are flagged as likely duplicates. Allowed range 1-60, default 3; empty or out-of-range values are clamped when saving.', 'ordelist' ); ?></p></td>
-			</tr>
+			<?php self::number_row( $o, 'scan_limit', __( 'Scan limit', 'ordelist' ), __( 'How many of the newest orders (all statuses) are scanned on every list load. Allowed range 100-5000, default 1500. An empty or out-of-range value is clamped when saving - empty becomes 100, not unlimited.', 'ordelist' ), 100 ); ?>
+			<?php self::number_row( $o, 'dup_window_days', __( 'Duplicate window (days)', 'ordelist' ), __( 'Two orders from the same customer within this many days (or 2+ still in processing) are flagged as likely duplicates. Allowed range 1-60, default 3; empty or out-of-range values are clamped when saving.', 'ordelist' ) ); ?>
 		</tbody></table>
 		<?php
 		self::card_close();
 
 		self::card_open(
 			__( 'Shipping coloring', 'ordelist' ),
-			__( 'Color the "Ship to" cell in the list and the address block on the order screen, by keyword rules.', 'ordelist' ),
-			null
+			__( 'Color the "Ship to" cell in the list and the address block on the order screen, by keyword rules.', 'ordelist' )
 		);
 		?>
 		<table class="form-table"><tbody>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Color in orders list', 'ordelist' ); ?></th>
-				<td><?php echo wp_kses( self::switch_html( 'ship_enabled', ORDELIST_Settings::is_yes( $o, 'ship_enabled' ), __( 'Color the “Ship to” cell in the orders list.', 'ordelist' ) ), self::KSES_SWITCH ); ?> <?php esc_html_e( 'Color the “Ship to” cell in the orders list.', 'ordelist' ); ?></td>
-			</tr>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Color on edit page', 'ordelist' ); ?></th>
-				<td><?php echo wp_kses( self::switch_html( 'ship_color_edit', ORDELIST_Settings::is_yes( $o, 'ship_color_edit' ), __( 'Color the address block on the single order edit screen.', 'ordelist' ) ), self::KSES_SWITCH ); ?> <?php esc_html_e( 'Color the address block on the single order edit screen.', 'ordelist' ); ?></td>
-			</tr>
+			<?php self::switch_row( $o, 'ship_enabled', __( 'Color in orders list', 'ordelist' ), __( 'Color the “Ship to” cell in the orders list.', 'ordelist' ) ); ?>
+			<?php self::switch_row( $o, 'ship_color_edit', __( 'Color on edit page', 'ordelist' ), __( 'Color the address block on the single order edit screen.', 'ordelist' ) ); ?>
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Coloring rules', 'ordelist' ); ?></th>
 				<td>
@@ -311,7 +299,8 @@ class ORDELIST_Settings_Page {
 		self::card_open(
 			__( 'Order-total coloring', 'ordelist' ),
 			__( 'Ring an order (row + address panel) when its total reaches a threshold; the highest matching threshold wins. Drawn on top of any shipping color - both stay visible.', 'ordelist' ),
-			array( 'name' => 'total_color_enabled', 'checked' => ORDELIST_Settings::is_yes( $o, 'total_color_enabled' ) )
+			$o,
+			'total_color_enabled'
 		);
 		?>
 		<table class="form-table"><tbody>
@@ -356,22 +345,14 @@ class ORDELIST_Settings_Page {
 		self::card_open(
 			__( 'Order total on the edit screen', 'ordelist' ),
 			__( 'Show the total near the billing address on the order screen, with copy buttons.', 'ordelist' ),
-			array( 'name' => 'total_on_edit', 'checked' => ORDELIST_Settings::is_yes( $o, 'total_on_edit' ) )
+			$o,
+			'total_on_edit'
 		);
 		?>
 		<table class="form-table"><tbody>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Copy button: name', 'ordelist' ); ?></th>
-				<td><?php echo wp_kses( self::switch_html( 'copy_name', ORDELIST_Settings::is_yes( $o, 'copy_name' ), __( 'Show a copy-to-clipboard button for the customer name on the order edit screen.', 'ordelist' ) ), self::KSES_SWITCH ); ?> <?php esc_html_e( 'Show a copy-to-clipboard button for the customer name on the order edit screen.', 'ordelist' ); ?></td>
-			</tr>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Copy button: phone', 'ordelist' ); ?></th>
-				<td><?php echo wp_kses( self::switch_html( 'copy_phone', ORDELIST_Settings::is_yes( $o, 'copy_phone' ), __( 'Show a copy-to-clipboard button for the phone number on the order edit screen.', 'ordelist' ) ), self::KSES_SWITCH ); ?> <?php esc_html_e( 'Show a copy-to-clipboard button for the phone number on the order edit screen.', 'ordelist' ); ?></td>
-			</tr>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Copy button: total', 'ordelist' ); ?></th>
-				<td><?php echo wp_kses( self::switch_html( 'copy_total', ORDELIST_Settings::is_yes( $o, 'copy_total' ), __( 'Show a copy-to-clipboard button for the order total on the order edit screen.', 'ordelist' ) ), self::KSES_SWITCH ); ?> <?php esc_html_e( 'Show a copy-to-clipboard button for the order total on the order edit screen.', 'ordelist' ); ?></td>
-			</tr>
+			<?php self::switch_row( $o, 'copy_name', __( 'Copy button: name', 'ordelist' ), __( 'Show a copy-to-clipboard button for the customer name on the order edit screen.', 'ordelist' ) ); ?>
+			<?php self::switch_row( $o, 'copy_phone', __( 'Copy button: phone', 'ordelist' ), __( 'Show a copy-to-clipboard button for the phone number on the order edit screen.', 'ordelist' ) ); ?>
+			<?php self::switch_row( $o, 'copy_total', __( 'Copy button: total', 'ordelist' ), __( 'Show a copy-to-clipboard button for the order total on the order edit screen.', 'ordelist' ) ); ?>
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Decimal separator', 'ordelist' ); ?></th>
 				<td>
@@ -388,8 +369,7 @@ class ORDELIST_Settings_Page {
 
 		self::card_open(
 			__( 'Default bulk action', 'ordelist' ),
-			__( 'Pre-select an entry in the orders-list bulk-actions menu on page load.', 'ordelist' ),
-			null
+			__( 'Pre-select an entry in the orders-list bulk-actions menu on page load.', 'ordelist' )
 		);
 		?>
 		<table class="form-table"><tbody>
@@ -420,22 +400,20 @@ class ORDELIST_Settings_Page {
 		self::card_open(
 			__( 'Fold search and filters', 'ordelist' ),
 			__( 'Put the orders-list search box and the filter row behind one toggle. Every plugin that ships an orders filter adds it to the same line, and on a busy shop that line wraps over half the screen. The toggle opens by itself when a search or filter is actually in use, so nothing hides while you are looking at its results.', 'ordelist' ),
-			array( 'name' => 'filters_collapse_enabled', 'checked' => ORDELIST_Settings::is_yes( $o, 'filters_collapse_enabled' ) )
+			$o,
+			'filters_collapse_enabled'
 		);
 		self::card_close();
 
 		self::card_open(
 			__( 'Open selected one-by-one', 'ordelist' ),
 			__( 'Add a button that opens each checkbox-selected order in its own tab, one at a time, waiting a configurable interval between tabs.', 'ordelist' ),
-			array( 'name' => 'seq_open_enabled', 'checked' => ORDELIST_Settings::is_yes( $o, 'seq_open_enabled' ) )
+			$o,
+			'seq_open_enabled'
 		);
 		?>
 		<table class="form-table"><tbody>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Default interval (seconds)', 'ordelist' ); ?></th>
-				<td><input type="number" name="seq_open_interval" min="1" max="300" step="1" value="<?php echo esc_attr( $o['seq_open_interval'] ); ?>"/>
-				<p class="description"><?php esc_html_e( 'Editable on the button too. Allowed range 1-300 seconds, default 7; empty or out-of-range values are clamped when saving. Your browser must allow pop-ups for this site, or only the first tab opens.', 'ordelist' ); ?></p></td>
-			</tr>
+			<?php self::number_row( $o, 'seq_open_interval', __( 'Default interval (seconds)', 'ordelist' ), __( 'Editable on the button too. Allowed range 1-300 seconds, default 7; empty or out-of-range values are clamped when saving. Your browser must allow pop-ups for this site, or only the first tab opens.', 'ordelist' ) ); ?>
 		</tbody></table>
 		<?php
 		self::card_close();
@@ -443,16 +421,18 @@ class ORDELIST_Settings_Page {
 		self::card_open(
 			__( 'Order comment in the list', 'ordelist' ),
 			__( 'Show the customer note left at checkout and the most recent internal admin note right under the order number in the orders list, so you never miss them. Click a note to expand it.', 'ordelist' ),
-			array( 'name' => 'list_comments_enabled', 'checked' => ORDELIST_Settings::is_yes( $o, 'list_comments_enabled' ) )
+			$o,
+			'list_comments_enabled'
 		);
 		self::card_close();
 	}
 
-	private function render_tab_checkout( $o ) {
+	private static function render_tab_checkout( $o ) {
 		self::card_open(
 			__( 'Checkout phone validation', 'ordelist' ),
 			__( 'Validate the billing phone (Bulgarian numbers) at checkout and flag invalid ones in admin. Country code comes from the Phone tab (default 359); orders are flagged either way.', 'ordelist' ),
-			array( 'name' => 'phone_validate_enabled', 'checked' => ORDELIST_Settings::is_yes( $o, 'phone_validate_enabled' ) )
+			$o,
+			'phone_validate_enabled'
 		);
 		?>
 		<table class="form-table"><tbody>
@@ -473,7 +453,8 @@ class ORDELIST_Settings_Page {
 		self::card_open(
 			__( 'Duplicate-order guard', 'ordelist' ),
 			__( 'Detect an identical recent order (same phone + cart) at checkout and confirm or block it; also disables the place-order button after the first tap.', 'ordelist' ),
-			array( 'name' => 'dup_guard_enabled', 'checked' => ORDELIST_Settings::is_yes( $o, 'dup_guard_enabled' ) )
+			$o,
+			'dup_guard_enabled'
 		);
 		?>
 		<table class="form-table"><tbody>
@@ -487,13 +468,7 @@ class ORDELIST_Settings_Page {
 					</select>
 				</td>
 			</tr>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Window (minutes)', 'ordelist' ); ?></th>
-				<td>
-					<input type="number" name="dup_guard_window_min" min="1" max="120" step="1" value="<?php echo esc_attr( (string) $o['dup_guard_window_min'] ); ?>" />
-					<p class="description"><?php esc_html_e( 'Same phone + same cart within this many minutes counts as a duplicate. Allowed range 1-120, default 5; empty or out-of-range values are clamped when saving.', 'ordelist' ); ?></p>
-				</td>
-			</tr>
+			<?php self::number_row( $o, 'dup_guard_window_min', __( 'Window (minutes)', 'ordelist' ), __( 'Same phone + same cart within this many minutes counts as a duplicate. Allowed range 1-120, default 5; empty or out-of-range values are clamped when saving.', 'ordelist' ) ); ?>
 		</tbody></table>
 		<?php
 		self::card_close();
@@ -501,7 +476,8 @@ class ORDELIST_Settings_Page {
 		self::card_open(
 			__( 'Delivery-date notice', 'ordelist' ),
 			__( 'Show a highlighted note above the delivery-date field at checkout; optional vacation banner. Requires the Order Delivery Date plugin field on checkout; does nothing if that field is absent.', 'ordelist' ),
-			array( 'name' => 'delivery_notice_enabled', 'checked' => ORDELIST_Settings::is_yes( $o, 'delivery_notice_enabled' ) )
+			$o,
+			'delivery_notice_enabled'
 		);
 		?>
 		<?php
@@ -523,10 +499,7 @@ class ORDELIST_Settings_Page {
 				<td><textarea name="delivery_notice_body" rows="2" class="large-text" style="max-width:680px" placeholder="<?php echo esc_attr( $dn_def['body'] ); ?>"><?php echo esc_textarea( $o['delivery_notice_body'] ); ?></textarea>
 				<p class="description"><?php esc_html_e( 'Explanation under the title. Leave empty for the default.', 'ordelist' ); ?></p></td>
 			</tr>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Vacation banner', 'ordelist' ); ?></th>
-				<td><?php echo wp_kses( self::switch_html( 'delivery_vacation_enabled', ORDELIST_Settings::is_yes( $o, 'delivery_vacation_enabled' ), __( 'Also show a red "we are away" banner above the notice, until the date below.', 'ordelist' ) ), self::KSES_SWITCH ); ?> <?php esc_html_e( 'Also show a red "we are away" banner above the notice, until the date below.', 'ordelist' ); ?></td>
-			</tr>
+			<?php self::switch_row( $o, 'delivery_vacation_enabled', __( 'Vacation banner', 'ordelist' ), __( 'Also show a red "we are away" banner above the notice, until the date below.', 'ordelist' ) ); ?>
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Away until', 'ordelist' ); ?></th>
 				<td><input type="hidden" class="ole-date" name="delivery_vacation_until" value="<?php echo esc_attr( $o['delivery_vacation_until'] ); ?>"/>
@@ -544,7 +517,8 @@ class ORDELIST_Settings_Page {
 		self::card_open(
 			__( 'Extras → products', 'ordelist' ),
 			__( 'At order creation, turn each mapped add-on extra into a real product line at the price paid; order total stays unchanged.', 'ordelist' ),
-			array( 'name' => 'extras_enabled', 'checked' => ORDELIST_Settings::is_yes( $o, 'extras_enabled' ) )
+			$o,
+			'extras_enabled'
 		);
 		?>
 		<table class="form-table"><tbody>
@@ -618,32 +592,19 @@ class ORDELIST_Settings_Page {
 		self::card_close();
 	}
 
-	private function render_tab_inventory( $o ) {
+	private static function render_tab_inventory( $o ) {
 		self::card_open(
 			__( 'Print consumables', 'ordelist' ),
 			__( 'Track sticker & instruction-sheet stock, auto-decrement at order placement, and warn when low.', 'ordelist' ),
-			array( 'name' => 'print_stock_enabled', 'checked' => ORDELIST_Settings::is_yes( $o, 'print_stock_enabled' ) )
+			$o,
+			'print_stock_enabled'
 		);
 		?>
 		<table class="form-table"><tbody>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Sticker low threshold', 'ordelist' ); ?></th>
-				<td><input type="number" name="print_stock_threshold_sticker" min="0" max="100000" step="1" value="<?php echo esc_attr( (string) $o['print_stock_threshold_sticker'] ); ?>"/>
-				<p class="description"><?php esc_html_e( 'Warn ("time to print") when a sticker stock drops to this or below. Allowed range 0-100000, default 20; empty or out-of-range values are clamped when saving.', 'ordelist' ); ?></p></td>
-			</tr>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Instruction low threshold', 'ordelist' ); ?></th>
-				<td><input type="number" name="print_stock_threshold_instruction" min="0" max="100000" step="1" value="<?php echo esc_attr( (string) $o['print_stock_threshold_instruction'] ); ?>"/>
-				<p class="description"><?php esc_html_e( 'Warn when an instruction sheet stock drops to this or below. Allowed range 0-100000, default 5; empty or out-of-range values are clamped when saving.', 'ordelist' ); ?></p></td>
-			</tr>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Low-stock banner', 'ordelist' ); ?></th>
-				<td><?php echo wp_kses( self::switch_html( 'print_stock_banner_enabled', ORDELIST_Settings::is_yes( $o, 'print_stock_banner_enabled' ), __( 'Show the "time to print" banner in the admin while anything is low.', 'ordelist' ) ), self::KSES_SWITCH ); ?> <?php esc_html_e( 'Show the "time to print" banner in the admin while anything is low.', 'ordelist' ); ?></td>
-			</tr>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Low-stock email', 'ordelist' ); ?></th>
-				<td><?php echo wp_kses( self::switch_html( 'print_stock_email_enabled', ORDELIST_Settings::is_yes( $o, 'print_stock_email_enabled' ), __( 'Email the site administrator when an item drops to its low threshold.', 'ordelist' ) ), self::KSES_SWITCH ); ?> <?php esc_html_e( 'Email the site administrator when an item drops to its low threshold.', 'ordelist' ); ?></td>
-			</tr>
+			<?php self::number_row( $o, 'print_stock_threshold_sticker', __( 'Sticker low threshold', 'ordelist' ), __( 'Warn ("time to print") when a sticker stock drops to this or below. Allowed range 0-100000, default 20; empty or out-of-range values are clamped when saving.', 'ordelist' ) ); ?>
+			<?php self::number_row( $o, 'print_stock_threshold_instruction', __( 'Instruction low threshold', 'ordelist' ), __( 'Warn when an instruction sheet stock drops to this or below. Allowed range 0-100000, default 5; empty or out-of-range values are clamped when saving.', 'ordelist' ) ); ?>
+			<?php self::switch_row( $o, 'print_stock_banner_enabled', __( 'Low-stock banner', 'ordelist' ), __( 'Show the "time to print" banner in the admin while anything is low.', 'ordelist' ) ); ?>
+			<?php self::switch_row( $o, 'print_stock_email_enabled', __( 'Low-stock email', 'ordelist' ), __( 'Email the site administrator when an item drops to its low threshold.', 'ordelist' ) ); ?>
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Stock page', 'ordelist' ); ?></th>
 				<td><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ordelist-print-stock' ) ); ?>"><?php esc_html_e( 'Open consumables stock', 'ordelist' ); ?></a></td>
@@ -655,15 +616,12 @@ class ORDELIST_Settings_Page {
 		self::card_open(
 			__( 'Warranty dates', 'ordelist' ),
 			__( 'Track stock batches with their "valid until" dates, auto-consume the oldest batch as orders come in, and get an email + admin banner before dates arrive.', 'ordelist' ),
-			array( 'name' => 'warranty_enabled', 'checked' => ORDELIST_Settings::is_yes( $o, 'warranty_enabled' ) )
+			$o,
+			'warranty_enabled'
 		);
 		?>
 		<table class="form-table"><tbody>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Warn ahead, days', 'ordelist' ); ?></th>
-				<td><input type="number" name="warranty_days" min="1" max="365" step="1" value="<?php echo esc_attr( (string) $o['warranty_days'] ); ?>"/>
-				<p class="description"><?php esc_html_e( 'Email + banner when a batch is within this many days of its date. Allowed range 1-365, default 30; empty or out-of-range values are clamped when saving.', 'ordelist' ); ?></p></td>
-			</tr>
+			<?php self::number_row( $o, 'warranty_days', __( 'Warn ahead, days', 'ordelist' ), __( 'Email + banner when a batch is within this many days of its date. Allowed range 1-365, default 30; empty or out-of-range values are clamped when saving.', 'ordelist' ) ); ?>
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Batches page', 'ordelist' ); ?></th>
 				<td><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ordelist-warranty' ) ); ?>"><?php esc_html_e( 'Open warranty dates', 'ordelist' ); ?></a></td>
@@ -675,15 +633,12 @@ class ORDELIST_Settings_Page {
 		self::card_open(
 			__( 'Purchase planning', 'ordelist' ),
 			__( 'Multi-year sales chart with a purchase recommendation for a chosen period. Uses WooCommerce sales history; subtracts warranty-batch stock when batches are tracked.', 'ordelist' ),
-			array( 'name' => 'forecast_enabled', 'checked' => ORDELIST_Settings::is_yes( $o, 'forecast_enabled' ) )
+			$o,
+			'forecast_enabled'
 		);
 		?>
 		<table class="form-table"><tbody>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Safety margin, %', 'ordelist' ); ?></th>
-				<td><input type="number" name="forecast_margin" min="0" max="100" step="1" value="<?php echo esc_attr( (string) $o['forecast_margin'] ); ?>"/>
-				<p class="description"><?php esc_html_e( 'Added on top of the forecast. Allowed range 0-100, default 20; empty or out-of-range values are clamped when saving. Adjustable on the page per calculation.', 'ordelist' ); ?></p></td>
-			</tr>
+			<?php self::number_row( $o, 'forecast_margin', __( 'Safety margin, %', 'ordelist' ), __( 'Added on top of the forecast. Allowed range 0-100, default 20; empty or out-of-range values are clamped when saving. Adjustable on the page per calculation.', 'ordelist' ) ); ?>
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Planning page', 'ordelist' ); ?></th>
 				<td><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ordelist-forecast' ) ); ?>"><?php esc_html_e( 'Open purchase planning', 'ordelist' ); ?></a></td>
@@ -693,11 +648,12 @@ class ORDELIST_Settings_Page {
 		self::card_close();
 	}
 
-	private function render_tab_phone( $o ) {
+	private static function render_tab_phone( $o ) {
 		self::card_open(
 			__( 'Phone numbers', 'ordelist' ),
 			__( 'Tidy phone numbers for display (leading 00 → +, add country code when missing). Never changes the database.', 'ordelist' ),
-			array( 'name' => 'normalize_phone', 'checked' => ORDELIST_Settings::is_yes( $o, 'normalize_phone' ) )
+			$o,
+			'normalize_phone'
 		);
 		?>
 		<table class="form-table"><tbody>
@@ -715,157 +671,16 @@ class ORDELIST_Settings_Page {
 	 * Видає свіжий nonce, коли сторінка налаштувань провисіла відкритою довше
 	 * за життя nonce (24 год) і збереження впало з 403. Права ті самі, що й у save.
 	 */
-	public function ajax_refresh_nonce() {
+	public static function ajax_refresh_nonce() {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
 			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
 		}
-		wp_send_json_success( array( 'nonce' => wp_create_nonce( 'ordelist_save_settings' ) ) );
+		wp_send_json_success( array( 'nonce' => wp_create_nonce( self::NONCE ) ) );
 	}
 
-	public function ajax_save() {
-		check_ajax_referer( 'ordelist_save_settings', 'nonce' );
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
-		}
-		// Кожне поле unslash+sanitize у момент читання (sanitize early); типи й межі - тут же.
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce verified at the top of ajax_save() via check_ajax_referer(); these helpers only run after that check.
-		$str = function ( $k ) {
-			return isset( $_POST[ $k ] ) ? sanitize_text_field( wp_unslash( $_POST[ $k ] ) ) : '';
-		};
-		$ta = function ( $k ) {
-			return isset( $_POST[ $k ] ) ? sanitize_textarea_field( wp_unslash( $_POST[ $k ] ) ) : '';
-		};
-		$list = function ( $k ) {
-			if ( ! isset( $_POST[ $k ] ) || ! is_array( $_POST[ $k ] ) ) {
-				return array();
-			}
-			return array_map( 'sanitize_text_field', wp_unslash( $_POST[ $k ] ) );
-		};
-		$bool = function ( $k ) use ( $str ) {
-			$v = $str( $k );
-			return ( '' !== $v && '0' !== $v && 'false' !== $v ) ? 'yes' : 'no';
-		};
-		$int = function ( $k, $min, $max, $def ) use ( $str ) {
-			$v = $str( $k );
-			return ( '' === $v ) ? $def : max( $min, min( $max, (int) $v ) );
-		};
-		// phpcs:enable WordPress.Security.NonceVerification.Missing
-
-		$rules    = array();
-		$keywords = $list( 'rule_keyword' );
-		if ( $keywords ) {
-			$co = $list( 'rule_color' );
-			$la = $list( 'rule_label' );
-			foreach ( $keywords as $i => $k ) {
-				if ( '' === $k ) {
-					continue;
-				}
-				$rules[] = array(
-					'keyword' => $k,
-					'color'   => isset( $co[ $i ] ) ? (string) sanitize_hex_color( $co[ $i ] ) : '',
-					'label'   => isset( $la[ $i ] ) ? $la[ $i ] : '',
-				);
-			}
-		}
-
-		$extras_map = array();
-		$matches    = $list( 'extra_match' );
-		if ( $matches ) {
-			$eprod = $list( 'extra_product' );
-			foreach ( $matches as $i => $mtext ) {
-				$extras_map[] = array(
-					'match'   => $mtext,
-					'product' => isset( $eprod[ $i ] ) ? absint( $eprod[ $i ] ) : 0,
-				);
-			}
-		}
-		$extras_map = ORDELIST_Settings::clean_extras_map( $extras_map );
-
-		$combo_map = array();
-		$combos    = $list( 'combo_combo' );
-		if ( $combos ) {
-			$cbase = $list( 'combo_base' );
-			$cprod = $list( 'combo_product' );
-			$cqty  = $list( 'combo_qty' );
-			foreach ( $combos as $i => $cid ) {
-				$combo_map[] = array(
-					'combo'   => absint( $cid ),
-					'base'    => isset( $cbase[ $i ] ) ? absint( $cbase[ $i ] ) : 0,
-					'product' => isset( $cprod[ $i ] ) ? absint( $cprod[ $i ] ) : 0,
-					'qty'     => isset( $cqty[ $i ] ) ? absint( $cqty[ $i ] ) : 1,
-				);
-			}
-		}
-		$combo_map = ORDELIST_Settings::clean_combo_map( $combo_map );
-
-		$total_color_rules = array();
-		$thresholds        = $list( 'total_threshold' );
-		if ( $thresholds ) {
-			$tc = $list( 'total_color' );
-			$tl = $list( 'total_label' );
-			foreach ( $thresholds as $i => $th ) {
-				$total_color_rules[] = array(
-					'threshold' => (float) $th,
-					'color'     => isset( $tc[ $i ] ) ? $tc[ $i ] : '',
-					'label'     => isset( $tl[ $i ] ) ? $tl[ $i ] : '',
-				);
-			}
-		}
-		$total_color_rules = ORDELIST_Settings::clean_total_color_rules( $total_color_rules );
-
-		$match_mode = $str( 'match_mode' );
-		$vac_until  = $str( 'delivery_vacation_until' );
-
-		$opts = array(
-			'extras_enabled'         => $bool( 'extras_enabled' ),
-			'extras_map'             => $extras_map,
-			'combo_map'              => $combo_map,
-			'dup_enabled'           => $bool( 'dup_enabled' ),
-			'dup_color_enabled'     => $bool( 'dup_color_enabled' ),
-			'dup_badge_enabled'     => $bool( 'dup_badge_enabled' ),
-			'match_mode'            => in_array( $match_mode, array( 'phone', 'names', 'name_phone' ), true ) ? $match_mode : 'phone',
-			'scan_limit'            => $int( 'scan_limit', 100, 5000, 1500 ),
-			'dup_window_days'       => $int( 'dup_window_days', 1, 60, 3 ),
-			'ship_enabled'          => $bool( 'ship_enabled' ),
-			'ship_color_edit'       => $bool( 'ship_color_edit' ),
-			'ship_rules'            => $rules,
-			'ship_default_color'    => (string) sanitize_hex_color( $str( 'ship_default_color' ) ),
-			'ship_default_label'    => $str( 'ship_default_label' ),
-			'total_on_edit'         => $bool( 'total_on_edit' ),
-			'total_decimal_sep'     => ( '.' === $str( 'total_decimal_sep' ) ) ? '.' : ',',
-			'copy_name'             => $bool( 'copy_name' ),
-			'copy_phone'            => $bool( 'copy_phone' ),
-			'copy_total'            => $bool( 'copy_total' ),
-			'normalize_phone'       => $bool( 'normalize_phone' ),
-			'phone_cc'              => preg_replace( '/\D+/', '', $str( 'phone_cc' ) ),
-			'phone_validate_enabled' => $bool( 'phone_validate_enabled' ),
-			'phone_validate_mode'    => ( 'block' === $str( 'phone_validate_mode' ) ) ? 'block' : 'warn',
-			'dup_guard_enabled'      => $bool( 'dup_guard_enabled' ),
-			'dup_guard_mode'         => ( 'block' === $str( 'dup_guard_mode' ) ) ? 'block' : 'confirm',
-			'dup_guard_window_min'   => $int( 'dup_guard_window_min', 1, 120, 5 ),
-			'bulk_default_action'    => $str( 'bulk_default_action' ),
-			'total_color_enabled'    => $bool( 'total_color_enabled' ),
-			'total_color_rules'      => $total_color_rules,
-			'filters_collapse_enabled' => $bool( 'filters_collapse_enabled' ),
-			'seq_open_enabled'       => $bool( 'seq_open_enabled' ),
-			'seq_open_interval'      => $int( 'seq_open_interval', 1, 300, 7 ),
-			'list_comments_enabled'  => $bool( 'list_comments_enabled' ),
-			'delivery_notice_enabled'   => $bool( 'delivery_notice_enabled' ),
-			'delivery_notice_title'     => $str( 'delivery_notice_title' ),
-			'delivery_notice_body'      => $ta( 'delivery_notice_body' ),
-			'delivery_vacation_enabled' => $bool( 'delivery_vacation_enabled' ),
-			'delivery_vacation_until'   => ( 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/', $vac_until ) ) ? $vac_until : '',
-			'delivery_vacation_text'    => $ta( 'delivery_vacation_text' ),
-			'print_stock_enabled'               => $bool( 'print_stock_enabled' ),
-			'print_stock_threshold_sticker'     => $int( 'print_stock_threshold_sticker', 0, 100000, 20 ),
-			'print_stock_threshold_instruction' => $int( 'print_stock_threshold_instruction', 0, 100000, 5 ),
-			'print_stock_banner_enabled'        => $bool( 'print_stock_banner_enabled' ),
-			'print_stock_email_enabled'         => $bool( 'print_stock_email_enabled' ),
-			'warranty_enabled'                  => $bool( 'warranty_enabled' ),
-			'warranty_days'                     => $int( 'warranty_days', 1, 365, 30 ),
-			'forecast_enabled'                  => $bool( 'forecast_enabled' ),
-			'forecast_margin'                   => $int( 'forecast_margin', 0, 100, 20 ),
-		);
+	public static function ajax_save() {
+		self::guard();
+		$opts = self::posted_settings();
 		update_option( ORDELIST_Settings::OPTION, $opts );
 		// Report success only if the option really holds what was submitted.
 		// update_option() also returns false for an unchanged value, so the write
@@ -884,4 +699,53 @@ class ORDELIST_Settings_Page {
 		ORDELIST_Warranty::sync_schedule( $opts );
 		wp_send_json_success( array( 'message' => 'saved' ) );
 	}
+
+	// phpcs:disable WordPress.Security.NonceVerification.Missing -- ajax_save() verifies the nonce before it calls posted_settings().
+	/** Усі налаштування з форми; чого у формі немає, те вимкнене або порожнє. */
+	private static function posted_settings() {
+		$opts = array();
+		foreach ( ORDELIST_Settings::defaults() as $key => $default ) {
+			$value = self::posted( $key );
+			if ( in_array( $default, array( 'yes', 'no' ), true ) ) {
+				$opts[ $key ] = in_array( $value, array( '', '0', 'false' ), true ) ? 'no' : 'yes';
+			} elseif ( isset( ORDELIST_Settings::LIMITS[ $key ] ) && '' === $value ) {
+				$opts[ $key ] = $default;
+			} else {
+				$opts[ $key ] = $value;
+			}
+		}
+		$opts['delivery_notice_body']   = self::posted( 'delivery_notice_body', 'sanitize_textarea_field' );
+		$opts['delivery_vacation_text'] = self::posted( 'delivery_vacation_text', 'sanitize_textarea_field' );
+		$opts['ship_default_color']     = (string) sanitize_hex_color( $opts['ship_default_color'] );
+		$opts['match_mode']             = in_array( $opts['match_mode'], array( 'phone', 'names', 'name_phone' ), true ) ? $opts['match_mode'] : 'phone';
+		$opts['ship_rules']             = ORDELIST_Settings::clean_ship_rules( self::posted_rows( array( 'keyword' => 'rule_keyword', 'color' => 'rule_color', 'label' => 'rule_label' ) ) );
+		$opts['extras_map']             = self::posted_rows( array( 'match' => 'extra_match', 'product' => 'extra_product' ) );
+		$opts['combo_map']              = self::posted_rows( array( 'combo' => 'combo_combo', 'base' => 'combo_base', 'product' => 'combo_product', 'qty' => 'combo_qty' ) );
+		$opts['total_color_rules']      = self::posted_rows( array( 'threshold' => 'total_threshold', 'color' => 'total_color', 'label' => 'total_label' ) );
+		return ORDELIST_Settings::clean( $opts );
+	}
+
+	private static function posted( $name, $sanitize = 'sanitize_text_field' ) {
+		return isset( $_POST[ $name ] ) ? $sanitize( wp_unslash( $_POST[ $name ] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized by $sanitize.
+	}
+
+	/**
+	 * Таблиця форми: кожна колонка приходить окремим масивом, рядків стільки, скільки в першій.
+	 *
+	 * @param array $columns ключ рядка => ім'я поля.
+	 */
+	private static function posted_rows( array $columns ) {
+		$posted = array();
+		foreach ( $columns as $key => $name ) {
+			$posted[ $key ] = isset( $_POST[ $name ] ) && is_array( $_POST[ $name ] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST[ $name ] ) ) : array();
+		}
+		$rows = array();
+		foreach ( array_keys( reset( $posted ) ) as $i ) {
+			foreach ( $posted as $key => $values ) {
+				$rows[ $i ][ $key ] = $values[ $i ] ?? '';
+			}
+		}
+		return array_values( $rows );
+	}
+	// phpcs:enable WordPress.Security.NonceVerification.Missing
 }

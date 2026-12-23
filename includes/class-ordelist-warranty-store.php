@@ -59,6 +59,14 @@ class ORDELIST_Warranty_Store {
 		return $row ?: null;
 	}
 
+	/** Партія простого товару або варіації (у варіації - разом з її батьком). */
+	public static function add_product_batch( WC_Product $p, $expiry, $qty, $note ) {
+		$id = (int) $p->get_id();
+		return $p->is_type( 'variation' )
+			? self::add_batch( (int) $p->get_parent_id(), $id, $expiry, $qty, $note )
+			: self::add_batch( $id, 0, $expiry, $qty, $note );
+	}
+
 	public static function add_batch( $product_id, $variation_id, $expiry, $qty, $note ) {
 		global $wpdb;
 		$wpdb->insert(

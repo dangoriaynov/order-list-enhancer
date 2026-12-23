@@ -25,7 +25,10 @@ function sanitize_text_field( $s ) { return $s; }
 function sanitize_textarea_field( $s ) { return $s; }
 function sanitize_hex_color( $s ) { return $s; }
 
-class ORDELIST_Print_Stock_Admin { const SLUG = 'ordelist-print-stock'; }
+class ORDELIST_Print_Stock_Admin {
+	const SLUG = 'ordelist-print-stock';
+	public static function is_screen() { return false; }
+}
 class ORDELIST_Print_Stock_Store {
 	public static function get_consumable( $id ) { return array( 'id' => $id, 'name' => 'Label', 'type' => 'sticker', 'stock' => 5 ); }
 	public static function set_low_notified( $id, $v ) { global $flags; $flags[ $id ] = $v; }

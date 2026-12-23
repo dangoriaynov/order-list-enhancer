@@ -6,9 +6,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Сторінка партій з термінами придатності + AJAX (додати / зберегти / видалити).
  */
-class ORDELIST_Warranty_Admin {
+class ORDELIST_Warranty_Admin extends ORDELIST_Admin_Page {
 
-	const SLUG = 'ordelist-warranty';
+	const SLUG  = 'ordelist-warranty';
+	const NONCE = 'ordelist_wr';
 
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
@@ -19,38 +20,23 @@ class ORDELIST_Warranty_Admin {
 	}
 
 	public static function menu() {
-		add_submenu_page(
-			'woocommerce',
-			__( 'Warranty dates', 'ordelist' ),
-			__( 'Warranty dates', 'ordelist' ),
-			'manage_woocommerce',
-			self::SLUG,
-			array( __CLASS__, 'render' )
-		);
+		self::add_to_menu( __( 'Warranty dates', 'ordelist' ) );
 	}
 
-	private static function is_screen() {
-		$s = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		return $s && false !== strpos( (string) $s->id, self::SLUG );
-	}
-
-	public static function assets( $hook ) {
+	public static function assets() {
 		if ( ! self::is_screen() ) {
 			return;
 		}
-		wp_enqueue_script( 'wc-enhanced-select' );
-		wp_enqueue_style( 'woocommerce_admin_styles' );
 		wp_enqueue_style( 'ordelist-warranty', ORDELIST_URL . 'assets/css/ole-warranty.css', array(), ORDELIST_VERSION );
-		wp_enqueue_style( 'ordelist-datepicker', ORDELIST_URL . 'assets/css/ole-datepicker.css', array(), ORDELIST_VERSION );
-		wp_enqueue_script( 'ordelist-datepicker', ORDELIST_URL . 'assets/js/ole-datepicker.js', array( 'jquery', 'jquery-ui-datepicker' ), ORDELIST_VERSION, true );
-		wp_enqueue_script( 'ordelist-product-search', ORDELIST_URL . 'assets/js/ole-product-search.js', array( 'jquery', 'wc-enhanced-select' ), ORDELIST_VERSION, true );
+		self::enqueue_datepicker();
+		self::enqueue_product_search();
 		wp_enqueue_script( 'ordelist-warranty', ORDELIST_URL . 'assets/js/ole-warranty.js', array( 'jquery', 'wc-enhanced-select', 'ordelist-datepicker', 'ordelist-product-search' ), ORDELIST_VERSION, true );
 		wp_localize_script(
 			'ordelist-warranty',
 			'ORDELIST_WR',
 			array(
 				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-				'nonce'   => wp_create_nonce( 'ordelist_wr' ),
+				'nonce'   => wp_create_nonce( self::NONCE ),
 				'i18n'    => array(
 					'error'   => __( 'Failed.', 'ordelist' ),
 					'confirm' => __( 'Delete this batch?', 'ordelist' ),
@@ -61,23 +47,11 @@ class ORDELIST_Warranty_Admin {
 		);
 	}
 
-	private static function guard() {
-		check_ajax_referer( 'ordelist_wr', 'nonce' );
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
-		}
-	}
-
-	/** '' або валідна календарна дата Y-m-d (делегує в чистий шар). */
-	private static function clean_date( $raw ) {
-		return ORDELIST_Warranty_Calc::clean_date( $raw );
-	}
-
 	// phpcs:disable WordPress.Security.NonceVerification.Missing -- every handler verifies the nonce first via self::guard() (check_ajax_referer).
 	public static function ajax_add() {
 		self::guard();
 		$picked = isset( $_POST['product'] ) ? absint( $_POST['product'] ) : 0;
-		$expiry = isset( $_POST['expiry'] ) ? self::clean_date( sanitize_text_field( wp_unslash( $_POST['expiry'] ) ) ) : '';
+		$expiry = isset( $_POST['expiry'] ) ? ORDELIST_Warranty_Calc::clean_date( sanitize_text_field( wp_unslash( $_POST['expiry'] ) ) ) : '';
 		$qty    = isset( $_POST['qty'] ) ? (int) $_POST['qty'] : 0;
 		$note   = isset( $_POST['note'] ) ? mb_substr( sanitize_text_field( wp_unslash( $_POST['note'] ) ), 0, 200 ) : '';
 		$p      = $picked ? wc_get_product( $picked ) : null;
@@ -87,21 +61,14 @@ class ORDELIST_Warranty_Admin {
 		if ( $p->is_type( 'variable' ) ) {
 			wp_send_json_error( array( 'message' => 'variable_parent' ), 400 ); // партії ведуться на варіаціях
 		}
-		if ( $p->is_type( 'variation' ) ) {
-			$product_id   = (int) $p->get_parent_id();
-			$variation_id = (int) $p->get_id();
-		} else {
-			$product_id   = (int) $p->get_id();
-			$variation_id = 0;
-		}
-		$id = ORDELIST_Warranty_Store::add_batch( $product_id, $variation_id, $expiry, $qty, $note );
+		$id = ORDELIST_Warranty_Store::add_product_batch( $p, $expiry, $qty, $note );
 		ORDELIST_Warranty::run_check(); // нова партія може вже бути у вікні - маркуємо/шлемо одразу
 		$row = ORDELIST_Warranty_Store::get_batch( $id );
 		wp_send_json_success(
 			array(
 				'id'           => $id,
 				'name'         => ORDELIST_Warranty::target_name( $row ),
-				'url'          => get_edit_post_link( $product_id, 'raw' ),
+				'url'          => get_edit_post_link( (int) $row['product_id'], 'raw' ),
 				'expiry'       => $row['expiry'],
 				'qty'          => (int) $row['qty'],
 				'note'         => $row['note'],
@@ -114,7 +81,7 @@ class ORDELIST_Warranty_Admin {
 	public static function ajax_save() {
 		self::guard();
 		$id     = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
-		$expiry = isset( $_POST['expiry'] ) ? self::clean_date( sanitize_text_field( wp_unslash( $_POST['expiry'] ) ) ) : '';
+		$expiry = isset( $_POST['expiry'] ) ? ORDELIST_Warranty_Calc::clean_date( sanitize_text_field( wp_unslash( $_POST['expiry'] ) ) ) : '';
 		$qty    = isset( $_POST['qty'] ) ? (int) $_POST['qty'] : 0;
 		$note   = isset( $_POST['note'] ) ? mb_substr( sanitize_text_field( wp_unslash( $_POST['note'] ) ), 0, 200 ) : '';
 		$was    = isset( $_POST['was'] ) && is_numeric( $_POST['was'] ) ? (int) $_POST['was'] : null;

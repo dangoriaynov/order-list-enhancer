@@ -11,6 +11,18 @@ class ORDELIST_Settings {
 	const OPTION       = 'ordelist_settings';
 	const BULK_ACTIONS = 'ordelist_bulk_actions'; // cached value=>label map captured from the orders screen
 
+	/** Межі числових налаштувань: спільні для форми, збереження й читання. */
+	const LIMITS = array(
+		'scan_limit'                        => array( 100, 5000 ),
+		'dup_window_days'                   => array( 1, 60 ),
+		'dup_guard_window_min'              => array( 1, 120 ), // minutes
+		'seq_open_interval'                 => array( 1, 300 ), // seconds
+		'print_stock_threshold_sticker'     => array( 0, 100000 ),
+		'print_stock_threshold_instruction' => array( 0, 100000 ),
+		'warranty_days'                     => array( 1, 365 ),
+		'forecast_margin'                   => array( 0, 100 ),
+	);
+
 	public static function defaults() {
 		return array(
 			'dup_enabled'         => 'yes',
@@ -70,6 +82,18 @@ class ORDELIST_Settings {
 	public static function bulk_actions() {
 		$a = get_option( self::BULK_ACTIONS, array() );
 		return is_array( $a ) ? $a : array();
+	}
+
+	/** Правила кольорування доставки: лишає рядки з ключовим словом, хибний колір прибирає. */
+	public static function clean_ship_rules( array $rows ) {
+		$out = array();
+		foreach ( $rows as $r ) {
+			if ( '' !== $r['keyword'] ) {
+				$r['color'] = (string) sanitize_hex_color( $r['color'] );
+				$out[]      = $r;
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -173,35 +197,29 @@ class ORDELIST_Settings {
 		if ( ! is_array( $saved ) ) {
 			$saved = array();
 		}
-		$opts               = array_merge( self::defaults(), $saved );
-		$opts               = self::migrate_copy_buttons( $saved, $opts );
-		$opts['scan_limit']      = max( 100, min( 5000, (int) $opts['scan_limit'] ) );
-		$opts['dup_window_days'] = max( 1, min( 60, (int) $opts['dup_window_days'] ) );
-		if ( '.' !== $opts['total_decimal_sep'] ) {
-			$opts['total_decimal_sep'] = ',';
+		return self::clean( self::migrate_copy_buttons( $saved, array_merge( self::defaults(), $saved ) ) );
+	}
+
+	/** Приводить значення до дозволених: і прочитані з бази, і надіслані формою. */
+	public static function clean( array $opts ) {
+		foreach ( self::LIMITS as $key => $limits ) {
+			$opts[ $key ] = max( $limits[0], min( $limits[1], (int) $opts[ $key ] ) );
 		}
-		$opts['phone_cc'] = preg_replace( '/\D+/', '', (string) $opts['phone_cc'] );
-		$opts['bulk_default_action'] = sanitize_text_field( (string) $opts['bulk_default_action'] );
-		$opts['extras_map'] = self::clean_extras_map( $opts['extras_map'] );
-		$opts['combo_map']  = self::clean_combo_map( $opts['combo_map'] );
-		$opts['total_color_rules'] = self::clean_total_color_rules( $opts['total_color_rules'] );
-		$opts['phone_validate_mode'] = ( 'block' === $opts['phone_validate_mode'] ) ? 'block' : 'warn';
-		$opts['dup_guard_mode']       = ( 'block' === $opts['dup_guard_mode'] ) ? 'block' : 'confirm';
-		$opts['dup_guard_window_min'] = max( 1, min( 120, (int) $opts['dup_guard_window_min'] ) );
-		$opts['seq_open_interval'] = max( 1, min( 300, (int) $opts['seq_open_interval'] ) );
-		$opts['delivery_notice_title']  = sanitize_text_field( (string) $opts['delivery_notice_title'] );
-		$opts['delivery_notice_body']   = sanitize_textarea_field( (string) $opts['delivery_notice_body'] );
-		$opts['delivery_vacation_text'] = sanitize_textarea_field( (string) $opts['delivery_vacation_text'] );
+		$opts['total_decimal_sep']       = ( '.' === $opts['total_decimal_sep'] ) ? '.' : ',';
+		$opts['phone_cc']                = preg_replace( '/\D+/', '', (string) $opts['phone_cc'] );
+		$opts['phone_validate_mode']     = ( 'block' === $opts['phone_validate_mode'] ) ? 'block' : 'warn';
+		$opts['dup_guard_mode']          = ( 'block' === $opts['dup_guard_mode'] ) ? 'block' : 'confirm';
+		$opts['bulk_default_action']     = sanitize_text_field( (string) $opts['bulk_default_action'] );
+		$opts['extras_map']              = self::clean_extras_map( $opts['extras_map'] );
+		$opts['combo_map']               = self::clean_combo_map( $opts['combo_map'] );
+		$opts['total_color_rules']       = self::clean_total_color_rules( $opts['total_color_rules'] );
+		$opts['ship_rules']              = is_array( $opts['ship_rules'] ) ? $opts['ship_rules'] : array();
+		$opts['delivery_notice_title']   = sanitize_text_field( (string) $opts['delivery_notice_title'] );
+		$opts['delivery_notice_body']    = sanitize_textarea_field( (string) $opts['delivery_notice_body'] );
+		$opts['delivery_vacation_text']  = sanitize_textarea_field( (string) $opts['delivery_vacation_text'] );
 		$opts['delivery_vacation_until'] = ( 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $opts['delivery_vacation_until'] ) )
 			? (string) $opts['delivery_vacation_until']
 			: '';
-		$opts['print_stock_threshold_sticker']     = max( 0, min( 100000, (int) $opts['print_stock_threshold_sticker'] ) );
-		$opts['print_stock_threshold_instruction'] = max( 0, min( 100000, (int) $opts['print_stock_threshold_instruction'] ) );
-		$opts['warranty_days'] = max( 1, min( 365, (int) $opts['warranty_days'] ) );
-		$opts['forecast_margin'] = max( 0, min( 100, (int) $opts['forecast_margin'] ) );
-		if ( ! is_array( $opts['ship_rules'] ) ) {
-			$opts['ship_rules'] = array();
-		}
 		return $opts;
 	}
 

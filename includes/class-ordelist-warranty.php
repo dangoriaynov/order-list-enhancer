@@ -16,12 +16,7 @@ class ORDELIST_Warranty {
 	public static function init() {
 		ORDELIST_Warranty_Store::maybe_upgrade();
 
-		// Створення замовлення + переходи статусів - той самий набір хуків, що й у витратних.
-		add_action( 'woocommerce_checkout_order_processed', array( __CLASS__, 'on_order' ), 40, 1 );
-		add_action( 'woocommerce_store_api_checkout_order_processed', array( __CLASS__, 'on_order' ), 40, 1 );
-		add_action( 'woocommerce_order_status_changed', array( __CLASS__, 'on_status_changed' ), 40, 4 );
-		add_action( 'woocommerce_trash_order', array( __CLASS__, 'on_order' ), 40, 1 );
-		add_action( 'woocommerce_untrash_order', array( __CLASS__, 'on_order' ), 40, 1 );
+		ORDELIST_Order_Events::listen( array( __CLASS__, 'reconcile' ), 40 );
 
 		add_action( self::CRON_HOOK, array( __CLASS__, 'run_check' ) );
 		add_action( 'admin_init', array( __CLASS__, 'ensure_scheduled' ) ); // самолікування пропущеного розкладу
@@ -52,22 +47,6 @@ class ORDELIST_Warranty {
 	}
 
 	/* ---------- списання / повернення ---------- */
-
-	public static function on_order( $order_id ) {
-		$order = wc_get_order( $order_id );
-		if ( $order instanceof WC_Order ) {
-			self::reconcile( $order );
-		}
-	}
-
-	public static function on_status_changed( $order_id, $from, $to, $order ) {
-		if ( ! ( $order instanceof WC_Order ) ) {
-			$order = wc_get_order( $order_id );
-		}
-		if ( $order instanceof WC_Order ) {
-			self::reconcile( $order );
-		}
-	}
 
 	/** Єдина точка: приводить партії у відповідність до стану замовлення (ідемпотентно). */
 	public static function reconcile( WC_Order $order ) {
@@ -225,8 +204,7 @@ class ORDELIST_Warranty {
 			return;
 		}
 		// Не докучати на самій сторінці партій - там усе й так видно.
-		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		if ( $screen && false !== strpos( (string) $screen->id, ORDELIST_Warranty_Admin::SLUG ) ) {
+		if ( ORDELIST_Warranty_Admin::is_screen() ) {
 			return;
 		}
 		$o       = ORDELIST_Settings::get();

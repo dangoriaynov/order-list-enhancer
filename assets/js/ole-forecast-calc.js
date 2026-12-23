@@ -18,6 +18,12 @@
 		return out;
 	};
 
+	// 'YYYY-MM-DD' -> 'MM-DD'.
+	C.mmddOf = function ( ymd ) {
+		var k = ( ymd || '' ).slice( 5 );
+		return ( '02-29' === k ) ? '02-28' : k;
+	};
+
 	// Скласти 29 лютого у 28-ме, щоб роки накладались 1-в-1.
 	C.foldFeb29 = function ( yearSeries ) {
 		var out = {};
@@ -95,13 +101,6 @@
 		return out;
 	};
 
-	// Початок майбутньої частини періоду: купується лише те, що ще попереду.
-	// Період цілком у минулому - null (купувати на минуле нема сенсу).
-	C.futureSliceStart = function ( startYMD, endYMD, todayYMD ) {
-		if ( endYMD < todayYMD ) { return null; }
-		return ( startYMD > todayYMD ) ? startYMD : todayYMD;
-	};
-
 	// Авто-коефіцієнт: цей рік [01-01..сьогодні] ÷ опорний рік за той самий відрізок.
 	C.autoCoefficient = function ( series, currentYear, refYear, todayMMDD ) {
 		var cur = C.rangeSum( series[ currentYear ], '01-01', todayMMDD );
@@ -116,35 +115,37 @@
 		return refSliceSum * coefficient * ( 1 + marginPct / 100 );
 	};
 
-	// Придатний залишок з партій у вибраних одиницях. weights: {variation_id: kg|null}.
-	C.stockTotal = function ( batches, target, unit, weights ) {
-		var sum = 0;
+	// Кількість у вибраних одиницях; null - без ваги в кілограмах не порахувати.
+	C.inUnit = function ( qty, unit, weight ) {
+		if ( 'kg' !== unit ) { return qty; }
+		return ( null === weight || undefined === weight ) ? null : qty * weight;
+	};
+
+	C.ofTarget = function ( target, variationId ) {
+		return 'variation' !== target.type || variationId === target.id;
+	};
+
+	// Партії цілі у вибраних одиницях; без ваги - пропускаються. weights: {variation_id: kg|null}.
+	C.unitBatches = function ( batches, target, unit, weights ) {
+		var out = [];
 		for ( var i = 0; i < batches.length; i++ ) {
 			var b = batches[ i ];
-			if ( 'variation' === target.type && b.variation_id !== target.id ) { continue; }
-			if ( b.qty <= 0 ) { continue; }
-			if ( 'kg' === unit ) {
-				var w = weights[ b.variation_id ];
-				if ( null === w || undefined === w ) { continue; }
-				sum += b.qty * w;
-			} else {
-				sum += b.qty;
-			}
+			var qty = C.ofTarget( target, b.variation_id ) ? C.inUnit( b.qty, unit, weights[ b.variation_id ] ) : null;
+			if ( null !== qty ) { out.push( { qty: qty, expiry: b.expiry, expired: b.expired } ); }
+		}
+		return out;
+	};
+
+	// Залишок на складі WooCommerce; null - запас не ведеться або його не перевести в кілограми.
+	C.shopStock = function ( variations, target, unit ) {
+		var sum = null;
+		for ( var i = 0; i < variations.length; i++ ) {
+			var v = variations[ i ];
+			if ( ! C.ofTarget( target, v.id ) || null === v.wc_stock || undefined === v.wc_stock ) { continue; }
+			var qty = C.inUnit( v.wc_stock, unit, v.weight_kg );
+			if ( null !== qty ) { sum = ( sum || 0 ) + qty; }
 		}
 		return sum;
-	};
-
-	// Частина залишку, що зійде з термінів до endYMD включно (для попередження).
-	C.expiringBy = function ( batches, target, unit, weights, endYMD ) {
-		var soon = [];
-		for ( var i = 0; i < batches.length; i++ ) {
-			if ( batches[ i ].expiry <= endYMD ) { soon.push( batches[ i ] ); }
-		}
-		return C.stockTotal( soon, target, unit, weights );
-	};
-
-	C.recommendation = function ( forecastVal, stockVal ) {
-		return Math.max( 0, forecastVal - stockVal );
 	};
 
 	// FIFO проти строків: партія покриває лише попит, що настане ДО її строку.
@@ -158,6 +159,37 @@
 			covered  += use;
 		}
 		return covered;
+	};
+
+	// Скільки докупити ДО КІНЦЯ РОКУ. Прострочене не продається; партія покриває лише попит
+	// до свого строку; без партій залишок береться зі складу WooCommerce (строків там немає).
+	// data: {variations, batches}; refSeries - ряд опорного року у вибраних одиницях.
+	C.purchase = function ( data, target, unit, refSeries, todayYMD, coefficient, marginPct ) {
+		var yearEnd = todayYMD.slice( 0, 4 ) + '-12-31';
+		var demandTo = function ( expiryYMD ) {
+			var end = ( expiryYMD > yearEnd ) ? yearEnd : expiryYMD;
+			if ( end <= todayYMD ) { return 0; }
+			return C.forecast( C.rangeSum( refSeries, C.mmddOf( todayYMD ), C.mmddOf( end ) ), coefficient, marginPct );
+		};
+		var weights = {};
+		data.variations.forEach( function ( v ) { weights[ v.id ] = v.weight_kg; } );
+		var batches = C.unitBatches( data.batches, target, unit, weights );
+		var good    = batches.filter( function ( b ) { return ! b.expired; } );
+		var total   = function ( list ) { return list.reduce( function ( sum, b ) { return sum + Math.max( 0, b.qty ); }, 0 ); };
+		var tracked = data.batches.some( function ( b ) { return C.ofTarget( target, b.variation_id ); } );
+		var shop    = tracked ? null : C.shopStock( data.variations, target, unit );
+		var need    = C.forecast( C.rangeSum( refSeries, C.mmddOf( todayYMD ), '12-31' ), coefficient, marginPct );
+		good.sort( function ( a, b ) { return a.expiry < b.expiry ? -1 : ( a.expiry > b.expiry ? 1 : 0 ); } );
+		var usable  = ( null !== shop ) ? Math.min( shop, need ) : C.usableStock( good, demandTo );
+		return {
+			need: need,
+			tracked: tracked,
+			fromShop: null !== shop,
+			stock: ( null !== shop ) ? shop : total( good ),
+			expired: total( batches.filter( function ( b ) { return b.expired; } ) ),
+			usable: usable,
+			buy: Math.max( 0, need - usable )
+		};
 	};
 
 	// Розбивка прогнозу (кг) по варіаціях у штуках за кг-частками опорного року.
