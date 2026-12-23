@@ -135,7 +135,7 @@ class ORDELIST_Extras {
 		}
 		self::keep_addons( $item, $keep_pao, $labels );
 		// Provenance for admin display (hidden from invoices).
-		$item->update_meta_data( '_ordelist_extra_moved', $moved );
+		$item->update_meta_data( '_ordelist_extra_moved', array_merge( $item->get_meta( '_ordelist_extra_moved' ) ?: array(), $moved ) );
 		$item->save();
 		return count( $moved );
 	}
