@@ -198,7 +198,7 @@ class ORDELIST_Duplicates {
 				'order'   => 'DESC',
 				'return'  => 'objects',
 				'type'    => 'shop_order',
-				'status'  => array_keys( wc_get_order_statuses() ),
+				'status'  => array_values( array_diff( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) ) ),
 			);
 			$objs = function_exists( 'wc_get_orders' ) ? wc_get_orders( $q ) : array();
 			foreach ( $objs as $o ) {
@@ -212,7 +212,7 @@ class ORDELIST_Duplicates {
 					'b_email'         => $o->get_billing_email(),
 					's_first'         => $o->get_shipping_first_name(),
 					's_last'          => $o->get_shipping_last_name(),
-					's_phone'         => '',
+					's_phone'         => $o->get_shipping_phone(),
 					's_a1'            => $o->get_shipping_address_1(),
 					's_a2'            => $o->get_shipping_address_2(),
 					's_city'          => $o->get_shipping_city(),
