@@ -33,6 +33,14 @@ foreach ( $modes as $mode => $expected ) {
 	} );
 }
 
+it( 'a landline of eight digits is one number with and without the country code', function () {
+	$local = customer_order( '02 812 3456', 'A B', 9 );
+	$full  = customer_order( '+359 2 812 3456', 'C D', 1 );
+	$ids   = array_keys( duplicates()['map'] );
+	sort( $ids );
+	same( array( $local, $full ), $ids, 'marked orders' );
+} );
+
 it( 'a returning customer is a duplicate only when the orders are close or both in work', function () {
 	$old   = customer_order( '0888123456', 'A B', 30 );
 	$close = customer_order( '0888123456', 'A B', 5 );

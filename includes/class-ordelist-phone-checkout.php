@@ -16,11 +16,6 @@ class ORDELIST_Phone_Checkout {
 		add_action( 'woocommerce_admin_order_data_after_billing_address', array( __CLASS__, 'render_order_flag' ) );
 	}
 
-	private static function cc() {
-		$cc = preg_replace( '/\D+/', '', (string) ORDELIST_Settings::get()['phone_cc'] );
-		return '' !== $cc ? $cc : '359';
-	}
-
 	/** Перекладені повідомлення за кодом причини. */
 	public static function messages() {
 		return array(
@@ -35,7 +30,7 @@ class ORDELIST_Phone_Checkout {
 
 	/** Перевіряє значення телефону за поточними налаштуваннями. */
 	public static function check_value( $phone ) {
-		return ORDELIST_Phone_Validator::validate( (string) $phone, self::cc() );
+		return ORDELIST_Phone_Validator::validate( (string) $phone, ORDELIST_Settings::country_code() );
 	}
 
 	private static function is_block_mode() {
@@ -114,7 +109,7 @@ class ORDELIST_Phone_Checkout {
 	/** Виконує фактичний запит і повертає масив int[] невалідних ID. */
 	private static function compute_invalid_order_ids( $limit = 500 ) {
 		$ids = array();
-		$cc  = self::cc();
+		$cc  = ORDELIST_Settings::country_code();
 		if ( ! function_exists( 'wc_get_orders' ) ) {
 			return $ids;
 		}
@@ -150,7 +145,7 @@ class ORDELIST_Phone_Checkout {
 			'ordelist-phone-checkout',
 			'ORDELIST_PHONE',
 			array(
-				'cc'   => self::cc(),
+				'cc'   => ORDELIST_Settings::country_code(),
 				'i18n' => self::messages(),
 			)
 		);

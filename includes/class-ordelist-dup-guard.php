@@ -79,11 +79,6 @@ class ORDELIST_Dup_Guard {
 		return $excluded;
 	}
 
-	private static function cc() {
-		$cc = preg_replace( '/\D+/', '', (string) ORDELIST_Settings::get()['phone_cc'] );
-		return '' !== $cc ? $cc : '359';
-	}
-
 	private static function window_min() {
 		return (int) ORDELIST_Settings::get()['dup_guard_window_min'];
 	}
@@ -117,7 +112,7 @@ class ORDELIST_Dup_Guard {
 		$phone = isset( $data['billing_phone'] ) ? (string) $data['billing_phone'] : '';
 		$cart  = ( function_exists( 'WC' ) && WC()->cart ) ? WC()->cart : null;
 		return array(
-			'phone'     => ORDELIST_Phone::normalize( $phone, self::cc() ),
+			'phone'     => ORDELIST_Phone::normalize( $phone, ORDELIST_Settings::country_code() ),
 			'cart_hash' => self::cart_hash(),
 			'items_sig' => self::items_sig_from_cart(),
 			'total'     => $cart ? number_format( (float) $cart->get_total( 'edit' ), 2, '.', '' ) : '',
@@ -143,7 +138,7 @@ class ORDELIST_Dup_Guard {
 				'return'       => 'objects',
 			)
 		);
-		$cc  = self::cc();
+		$cc  = ORDELIST_Settings::country_code();
 		$out = array();
 		foreach ( $orders as $o ) {
 			if ( $skip_id && (int) $o->get_id() === $skip_id ) {
