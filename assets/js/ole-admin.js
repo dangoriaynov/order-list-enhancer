@@ -8,7 +8,6 @@
 	var I18N   = D.i18n || {};
 	var CTX    = D.context || 'list';
 	var AJAX   = D.ajax || {};
-	var DEC    = D.decimalSep || ',';
 	var TC  = D.totalColor || { on: false, rules: [] };
 	var PF  = D.priceFormat || { decimal: '.', thousand: ',' };
 	var OC  = ( typeof window !== 'undefined' && window.ORDELIST_OrderColor ) ? window.ORDELIST_OrderColor : null;
@@ -456,25 +455,11 @@
 				tel.parentNode.insertBefore( pb, tel.nextSibling );
 			}
 		}
-		// Order total - the numeric amount.
+		// Order total - the bare number, as the server wrote it.
 		var tot = document.querySelector( '.ole-order-total' );
 		if ( C.total && tot && ! tot.getAttribute( 'data-ole-copy' ) ) {
 			tot.setAttribute( 'data-ole-copy', '1' );
-			var tb = copyBtn( function () {
-				var a = tot.querySelector( '.woocommerce-Price-amount' );
-				var s;
-				if ( a ) {
-					var c   = a.cloneNode( true );
-					var sym = c.querySelector( '.woocommerce-Price-currencySymbol' );
-					if ( sym && sym.parentNode ) { sym.parentNode.removeChild( sym ); }
-					s = c.textContent || '';
-				} else {
-					s = tot.textContent || '';
-				}
-				s = s.replace( /[\s ]/g, '' ).replace( /[^\d.,]/g, '' ).replace( /[.,]+$/, '' );
-				var m = s.match( /^(\d+)(?:[.,](\d+))?$/ );
-				return m ? ( m[1] + ( null != m[2] ? DEC + m[2] : '' ) ) : s.replace( /[.,]/g, DEC );
-			} );
+			var tb = copyBtn( function () { return tot.getAttribute( 'data-copy' ); } );
 			tot.appendChild( tb );
 		}
 	}

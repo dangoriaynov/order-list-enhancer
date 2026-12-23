@@ -59,11 +59,9 @@ class ORDELIST_Settings_Page extends ORDELIST_Admin_Page {
 		}
 		wp_enqueue_style( 'wp-color-picker' );
 		wp_enqueue_style( 'ordelist-settings', ORDELIST_URL . 'assets/css/ole-settings.css', array(), ORDELIST_VERSION );
-		wp_enqueue_style( 'ordelist-datepicker', ORDELIST_URL . 'assets/css/ole-datepicker.css', array(), ORDELIST_VERSION );
-		wp_enqueue_script( 'ordelist-datepicker', ORDELIST_URL . 'assets/js/ole-datepicker.js', array( 'jquery', 'jquery-ui-datepicker' ), ORDELIST_VERSION, true );
-		wp_enqueue_script( 'ordelist-product-search', ORDELIST_URL . 'assets/js/ole-product-search.js', array( 'jquery', 'wc-enhanced-select' ), ORDELIST_VERSION, true );
+		self::enqueue_datepicker();
+		self::enqueue_product_search();
 		wp_enqueue_script( 'ordelist-settings', ORDELIST_URL . 'assets/js/ole-settings.js', array( 'jquery', 'wp-color-picker', 'ordelist-datepicker', 'ordelist-product-search' ), ORDELIST_VERSION, true );
-		wp_enqueue_style( 'woocommerce_admin_styles' );
 		wp_localize_script(
 			'ordelist-settings',
 			'ORDELIST_SETTINGS',

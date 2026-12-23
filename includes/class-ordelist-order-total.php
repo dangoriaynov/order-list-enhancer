@@ -23,12 +23,16 @@ class ORDELIST_Order_Total {
 		// Десетичен разделител по избор - сменяме само разделителя МЕЖДУ цифри,
 		// за да не пипнем валутния символ (напр. „лв.").
 		$sep    = $opts['total_decimal_sep'];
-		$wc_dec = function_exists( 'wc_get_price_decimal_separator' ) ? wc_get_price_decimal_separator() : '.';
+		$wc_dec = wc_get_price_decimal_separator();
 		if ( $sep !== $wc_dec ) {
+			if ( wc_get_price_thousand_separator() === $sep ) {
+				$html = preg_replace( '/(\d)' . preg_quote( $sep, '/' ) . '(?=\d{3})/', '$1', $html ); // иначе 1,234.50 става 1,234,50
+			}
 			$html = preg_replace( '/(\d)' . preg_quote( $wc_dec, '/' ) . '(\d)/', '${1}' . $sep . '${2}', $html );
 		}
 
-		echo '<p class="ole-order-total" style="font-size:1.3em;font-weight:600;margin:10px 0 0;">'
+		$plain = number_format( (float) $order->get_total(), wc_get_price_decimals(), $sep, '' ); // за бутона „Копирай"
+		echo '<p class="ole-order-total" data-copy="' . esc_attr( $plain ) . '" style="font-size:1.3em;font-weight:600;margin:10px 0 0;">'
 			. wp_kses_post( $html )
 			. '</p>';
 	}

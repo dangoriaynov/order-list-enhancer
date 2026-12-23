@@ -68,3 +68,19 @@ it( 'the order of a repeat customer comes with their other orders', function () 
 	same( 2, $data['editGroup']['n'] ?? null, 'orders of the customer' );
 	same( null, screen_data( $on, array( 'action' => 'edit', 'id' => $other->get_id() ) ), 'a customer with one order' );
 } );
+
+it( 'the total of an order keeps one separator, also above a thousand', function () {
+	$shown = function ( $sep, $decimal, $thousand, $price ) {
+		settings( array( 'total_decimal_sep' => $sep ) );
+		update_option( 'woocommerce_price_decimal_sep', $decimal );
+		update_option( 'woocommerce_price_thousand_sep', $thousand );
+		ob_start();
+		ORDELIST_Order_Total::render( order( array( array( product( 'Dear', $price ) ) ) ) );
+		$html = ob_get_clean();
+		preg_match( '/data-copy="([^"]*)"/', $html, $copy );
+		return array( preg_replace( '/[^\d.,]/', '', wp_strip_all_tags( html_entity_decode( $html ) ) ), $copy[1] );
+	};
+	same( array( '1234,50', '1234,50' ), $shown( ',', '.', ',', 1234.5 ), 'comma instead of the dot of the shop' );
+	same( array( '1,234.50', '1234.50' ), $shown( '.', '.', ',', 1234.5 ), 'as in the shop' );
+	same( array( '12.50', '12.50' ), $shown( '.', ',', '.', 12.5 ), 'dot instead of the comma of the shop' );
+} );
