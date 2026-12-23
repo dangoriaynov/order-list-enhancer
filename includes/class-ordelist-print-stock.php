@@ -59,7 +59,6 @@ class ORDELIST_Print_Stock {
 		}
 		$threshold = self::threshold_for( $row['type'] );
 		if ( ORDELIST_Print_Stock_Calc::crosses_low( (int) $before, (int) $after, $threshold ) ) {
-			ORDELIST_Print_Stock_Store::set_low_notified( (int) $consumable_id, 1 );
 			self::send_low_email( array(
 				array( 'id' => (int) $consumable_id, 'name' => $row['name'], 'stock' => (int) $after, 'type' => $row['type'] ),
 			) );
@@ -118,7 +117,6 @@ class ORDELIST_Print_Stock {
 			$res       = ORDELIST_Print_Stock_Store::apply_delta( $cid, (int) $delta, $order_id, 'order' );
 			$threshold = self::threshold_for( $row['type'] );
 			if ( ORDELIST_Print_Stock_Calc::crosses_low( $res['before'], $res['after'], $threshold ) ) {
-				ORDELIST_Print_Stock_Store::set_low_notified( (int) $cid, 1 );
 				$depleted[] = array( 'name' => $row['name'], 'stock' => $res['after'] );
 				$crossed[]  = array( 'id' => (int) $cid, 'name' => $row['name'], 'stock' => $res['after'], 'type' => $row['type'] );
 			}
@@ -139,11 +137,7 @@ class ORDELIST_Print_Stock {
 				continue;
 			}
 			// Реверс поточного застосованого footprint замовлення.
-			$res = ORDELIST_Print_Stock_Store::apply_delta( (int) $cid, -(int) $sum, $order_id, 'restore' );
-			$row = ORDELIST_Print_Stock_Store::get_consumable( $cid );
-			if ( $row && (int) $row['low_notified'] === 1 && $res['after'] > self::threshold_for( $row['type'] ) ) {
-				ORDELIST_Print_Stock_Store::set_low_notified( (int) $cid, 0 );
-			}
+			ORDELIST_Print_Stock_Store::apply_delta( (int) $cid, -(int) $sum, $order_id, 'restore' );
 		}
 		$order->update_meta_data( self::STATE_META, 'restored' );
 		$order->delete_meta_data( self::DEPLETED_META );
