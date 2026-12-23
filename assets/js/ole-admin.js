@@ -466,6 +466,7 @@
 
 	// Display-only phone normalization (the WC meta box renders the raw phone via
 	// the 'edit' context, bypassing the server view filter - so we tidy the text here).
+	// Must mirror ORDELIST_Phone (PHP).
 	function normalizePhone( raw, cc ) {
 		raw = String( raw == null ? '' : raw );
 		var s = raw.trim();
@@ -477,10 +478,12 @@
 		if ( 0 === s.indexOf( '+' ) ) {
 			result = '+' + s.slice( 1 ).replace( /\D+/g, '' );
 		} else {
-			var d = s.replace( /\D+/g, '' ).replace( /^0+/, '' );
-			if ( cc && 0 === d.indexOf( cc ) ) { result = '+' + d; }
-			else if ( cc ) { result = '+' + cc + d; }
-			else { result = '+' + d; }
+			if ( ! cc ) { return raw; }
+			var typed = s.replace( /\D+/g, '' );
+			var d = typed.replace( /^0+/, '' );
+			// After a leading 0 the same digits may be an area code: 0359 is Velingrad.
+			var hasCc = 0 === d.indexOf( cc ) && ( d === typed || d.length >= cc.length + 8 );
+			result = '+' + ( hasCc ? '' : cc ) + d;
 		}
 		var dc = result.replace( /\D+/g, '' );
 		if ( dc.length < 8 || dc.length > 15 ) { return raw; }
