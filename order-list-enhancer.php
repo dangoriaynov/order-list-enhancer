@@ -41,6 +41,7 @@ require_once ORDELIST_DIR . 'includes/class-ordelist-phone-validator.php';
 require_once ORDELIST_DIR . 'includes/class-ordelist-phone-checkout.php';
 require_once ORDELIST_DIR . 'includes/class-ordelist-delivery-notice.php';
 require_once ORDELIST_DIR . 'includes/class-ordelist-dup-guard.php';
+require_once ORDELIST_DIR . 'includes/class-ordelist-order-lock.php';
 require_once ORDELIST_DIR . 'includes/class-ordelist-print-stock-calc.php';
 require_once ORDELIST_DIR . 'includes/class-ordelist-print-stock-store.php';
 require_once ORDELIST_DIR . 'includes/class-ordelist-print-stock.php';

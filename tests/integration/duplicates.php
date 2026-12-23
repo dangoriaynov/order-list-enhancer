@@ -79,3 +79,28 @@ it( 'the shipping phone stands in when there is no billing phone', function () {
 	sort( $ids );
 	same( array( $one, $two ), $ids, 'marked orders' );
 } );
+
+it( 'the orders are scanned again only after one of them changed', function () {
+	global $wpdb;
+	$queries = function () use ( $wpdb ) {
+		$before = $wpdb->num_queries;
+		$map    = duplicates()['map'];
+		return array( count( $map ), $wpdb->num_queries - $before );
+	};
+	customer_order( '0888123456', 'A B', 1 );
+	$second = customer_order( '0888123456', 'A B', 2 );
+	$scan   = $queries();
+	same( 2, $scan[0], 'marked orders' );
+	$kept = $queries();
+	same( array( 2, true ), array( $kept[0], $kept[1] < $scan[1] ), 'second look: marked orders, fewer queries' );
+
+	customer_order( '0888123456', 'A B', 3 );
+	same( 3, $queries()[0], 'after a new order' );
+	$order = wc_get_order( $second );
+	$order->set_billing_phone( '0877000000' );
+	$order->save();
+	same( 2, $queries()[0], 'after its phone was corrected' );
+	$order->delete( false );
+	same( 2, $queries()[0], 'after a trashed one' );
+	same( 0, count( duplicates( array( 'match_mode' => 'phone', 'scan_limit' => 1 ) )['map'] ), 'with other settings' );
+} );

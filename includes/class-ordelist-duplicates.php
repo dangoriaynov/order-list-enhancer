@@ -8,14 +8,39 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class ORDELIST_Duplicates {
 
-	public static function build( $opts ) {
-		$orders = self::fetch( $opts );
-		$map    = self::group( $orders );
+	const CACHE = 'ordelist_duplicates';
 
+	/** Any change to an order drops the kept scan. */
+	public static function init() {
+		foreach ( array( 'new', 'update', 'trash', 'untrash', 'delete' ) as $change ) {
+			add_action( "woocommerce_{$change}_order", array( __CLASS__, 'forget' ) );
+		}
+	}
+
+	public static function forget() {
+		delete_transient( self::CACHE );
+	}
+
+	public static function build( $opts ) {
 		// Прозорец за „дубликат" (поръчки близо във времето), в дни - от настройките.
 		$win_days = isset( $opts['dup_window_days'] ) ? (int) $opts['dup_window_days'] : 3;
 		$win_days = (int) apply_filters( 'ordelist_duplicate_window_days', $win_days );
-		$win      = max( 1, $win_days ) * DAY_IN_SECONDS;
+
+		// The language is in the key because the result carries translated labels.
+		$key  = md5( (string) wp_json_encode( array( $opts['match_mode'] ?? '', (int) $opts['scan_limit'], $win_days, self::hpos(), determine_locale(), wp_timezone_string(), ORDELIST_VERSION ) ) );
+		$kept = get_transient( self::CACHE );
+		if ( is_array( $kept ) && $key === ( $kept['key'] ?? '' ) ) {
+			return $kept['built'];
+		}
+		$built = self::scan( $opts, max( 1, $win_days ) * DAY_IN_SECONDS );
+		// Short: an order written past WooCommerce fires no hook.
+		set_transient( self::CACHE, array( 'key' => $key, 'built' => $built ), 5 * MINUTE_IN_SECONDS );
+		return $built;
+	}
+
+	private static function scan( $opts, $win ) {
+		$orders = self::fetch( $opts );
+		$map    = self::group( $orders );
 
 		// Събиране на членовете на всяка група (id, ts, статус, име).
 		$members = array();
@@ -177,9 +202,8 @@ class ORDELIST_Duplicates {
 			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter
 			$sql  = $wpdb->prepare(
 				"SELECT o.id, o.date_created_gmt, o.status,
-				        ba.first_name b_first, ba.last_name b_last, ba.phone b_phone, ba.email b_email,
-				        sa.first_name s_first, sa.last_name s_last, sa.phone s_phone,
-				        sa.address_1 s_a1, sa.address_2 s_a2, sa.city s_city, sa.postcode s_post
+				        ba.first_name b_first, ba.last_name b_last, ba.phone b_phone,
+				        sa.first_name s_first, sa.last_name s_last, sa.phone s_phone
 				   FROM {$ot} o
 				   LEFT JOIN {$at} ba ON ba.order_id = o.id AND ba.address_type = 'billing'
 				   LEFT JOIN {$at} sa ON sa.order_id = o.id AND sa.address_type = 'shipping'
@@ -209,14 +233,9 @@ class ORDELIST_Duplicates {
 					'b_first'         => $o->get_billing_first_name(),
 					'b_last'          => $o->get_billing_last_name(),
 					'b_phone'         => $o->get_billing_phone(),
-					'b_email'         => $o->get_billing_email(),
 					's_first'         => $o->get_shipping_first_name(),
 					's_last'          => $o->get_shipping_last_name(),
 					's_phone'         => $o->get_shipping_phone(),
-					's_a1'            => $o->get_shipping_address_1(),
-					's_a2'            => $o->get_shipping_address_2(),
-					's_city'          => $o->get_shipping_city(),
-					's_post'          => $o->get_shipping_postcode(),
 				);
 			}
 		}

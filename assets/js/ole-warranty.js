@@ -13,6 +13,11 @@
 		setTimeout( function () { $row.removeClass( 'ole-wr-flash' ); }, 700 );
 	}
 
+	// defaultValue is the number the person was shown; the server applies only the difference from it.
+	function showQty( $input, qty ) {
+		$input.val( qty ).prop( 'defaultValue', qty );
+	}
+
 	function setStatus( $row, cls ) {
 		$row.removeClass( 'ole-wr-expired ole-wr-soon ole-wr-zero' );
 		if ( cls ) { $row.addClass( cls ); }
@@ -54,17 +59,24 @@
 	$( document ).on( 'click', '.ole-wr-save', function () {
 		var $row = $( this ).closest( 'tr' );
 		if ( ! $row.find( '.ole-wr-expiry' ).val() ) { $row.find( '.ole-wr-expiry' ).focus(); return; }
+		var $btn = $( this );
+		var $qty = $row.find( '.ole-wr-qty' );
+		$btn.prop( 'disabled', true ); // a second click would apply the difference twice
 		post( 'ordelist_wr_save', {
 			id:     $row.data( 'id' ),
 			expiry: $row.find( '.ole-wr-expiry' ).val(),
-			qty:    $row.find( '.ole-wr-qty' ).val(),
+			qty:    $qty.val(),
+			was:    $qty.prop( 'defaultValue' ),
 			note:   $row.find( '.ole-wr-note' ).val()
 		} ).done( function ( r ) {
+			if ( r && r.data && typeof r.data.qty !== 'undefined' ) { showQty( $qty, r.data.qty ); }
 			setStatus( $row, ( r && r.data && r.data.status ) || '' );
 			$row.find( '.ole-wr-status' ).text( ( r && r.data && r.data.status_label ) || '' );
 			flash( $row );
 		} ).fail( function () {
 			window.alert( ORDELIST_WR.i18n.error );
+		} ).always( function () {
+			$btn.prop( 'disabled', false );
 		} );
 	} );
 
@@ -95,7 +107,7 @@
 		$tr.find( '.ole-wr-expiry' ).val( d.expiry || '' );
 		if ( window.ordelistDates ) { window.ordelistDates.init( $tr[ 0 ] ); }
 		$tr.find( '.ole-wr-expiry' ).trigger( 'ole-sync' );
-		$tr.find( '.ole-wr-qty' ).val( parseInt( d.qty, 10 ) || 0 );
+		showQty( $tr.find( '.ole-wr-qty' ), parseInt( d.qty, 10 ) || 0 );
 		$tr.find( '.ole-wr-note' ).val( d.note || '' );
 		$tr.find( '.ole-wr-status' ).text( d.status_label || '' );
 		setStatus( $tr, d.status || '' );

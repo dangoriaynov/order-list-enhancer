@@ -27,10 +27,10 @@ env:
   SLUG: ordelist
 
 jobs:
-  release:
+  verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # --- The version is one number in four places; the tag is the fourth --------------------------
       # WordPress.org serves whatever "Stable tag" points at, and the update notice quotes the plugin
@@ -51,10 +51,10 @@ jobs:
 
       # --- The logic, as PHP and the browser run it ---------------------------------------------------
       # The tests in a real WooCommerce run on every pull request (tests.yml).
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '20'
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.1'
           coverage: none
@@ -96,8 +96,15 @@ jobs:
             echo "$LIST" | grep -qx "ordelist/$f" || { echo "::error::${f} is missing from the package"; exit 1; }
           done
 
+  # The only job that holds secrets: this checkout and the pinned action, nothing installed or run before it.
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
       - name: Deploy to WordPress.org
-        uses: 10up/action-wordpress-plugin-deploy@stable
+        uses: 10up/action-wordpress-plugin-deploy@54bd289b8525fd23a5c365ec369185f2966529c2 # 2.3.0
         with:
           generate-zip: false
         env:

@@ -84,6 +84,11 @@ class ORDELIST_Print_Stock_Admin {
 		}
 	}
 
+	/** The stock the person saw when they typed a new one; null when the page did not say. */
+	private static function posted_was() {
+		return isset( $_POST['was'] ) && is_numeric( $_POST['was'] ) ? (int) $_POST['was'] : null; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- called after self::guard().
+	}
+
 	// phpcs:disable WordPress.Security.NonceVerification.Missing -- Every AJAX handler below verifies the nonce first via self::guard() (check_ajax_referer).
 	public static function ajax_set_stock() {
 		self::guard();
@@ -93,10 +98,9 @@ class ORDELIST_Print_Stock_Admin {
 		if ( ! $row ) {
 			wp_send_json_error( array( 'message' => 'not_found' ), 404 );
 		}
-		$diff = $stock - (int) $row['stock'];
-		ORDELIST_Print_Stock_Store::set_stock_absolute( $id, $stock, $diff );
-		ORDELIST_Print_Stock::maybe_notify_low( $id, (int) $row['stock'], $stock );
-		wp_send_json_success( array( 'stock' => $stock ) );
+		$res = ORDELIST_Print_Stock_Store::correct_stock( $id, $stock, self::posted_was() );
+		ORDELIST_Print_Stock::maybe_notify_low( $id, $res['before'], $res['after'] );
+		wp_send_json_success( array( 'stock' => $res['after'] ) );
 	}
 
 	public static function ajax_add_stock() {
@@ -134,7 +138,9 @@ class ORDELIST_Print_Stock_Admin {
 			wp_send_json_error( array( 'message' => 'name_required' ), 400 );
 		}
 		if ( $id ) {
-			ORDELIST_Print_Stock_Store::update_sheet( $id, $name, $products, $stock );
+			ORDELIST_Print_Stock_Store::update_sheet( $id, $name, $products, $stock, self::posted_was() );
+			$fresh = ORDELIST_Print_Stock_Store::get_consumable( $id );
+			$stock = $fresh ? (int) $fresh['stock'] : $stock;
 		} else {
 			$id = ORDELIST_Print_Stock_Store::create_sheet( $name, $products, $stock );
 		}

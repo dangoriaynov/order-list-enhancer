@@ -15,7 +15,7 @@
 - Provenance meta keys are `_`-prefixed (`_ole_addon_origin`, `_ole_extra_moved`, `_ole_extras_converted`) so WooCommerce/PIP never print them.
 - Convert at order creation only; never call `WC_Order::calculate_totals()` (it would reprice from the catalog).
 - Conversion must be idempotent (guard meta `_ole_extras_converted`).
-- Server WP-CLI: `PHP=/opt/alt/php-fpm83/usr/bin/php; WP="$PHP /usr/local/bin/wp --allow-root"`, site root `/home/dobavki/public_html`. SSH: `ssh -p 6676 root@31.131.26.210`.
+- Server WP-CLI: `PHP=/opt/alt/php-fpm83/usr/bin/php; WP="$PHP /usr/local/bin/wp --allow-root"`, site root `$SITE`. SSH: `ssh shop`.
 - Spec: `docs/superpowers/specs/2026-06-20-extras-to-line-items-design.md`.
 
 ---
@@ -94,7 +94,7 @@ Add this static method to the class (after `bulk_actions()`):
 Run via SSH:
 
 ```bash
-ssh -p 6676 root@31.131.26.210 'PHP=/opt/alt/php-fpm83/usr/bin/php; cd /home/dobavki/public_html && $PHP /usr/local/bin/wp --allow-root eval '"'"'$o=OLE_Settings::get(); echo $o["extras_enabled"]." | map=".count($o["extras_map"]);'"'"''
+ssh shop 'PHP=/opt/alt/php-fpm83/usr/bin/php; cd $SITE && $PHP /usr/local/bin/wp --allow-root eval '"'"'$o=OLE_Settings::get(); echo $o["extras_enabled"]." | map=".count($o["extras_map"]);'"'"''
 ```
 
 Expected: `no | map=0` (before deploy this won't reflect new code; this step is the post-deploy smoke check — run it again after Task 7 deploy).
@@ -178,7 +178,7 @@ Run (uses any local `php`, or the server PHP via SSH):
 php tests/extras/test-matcher.php
 ```
 
-Expected: FAIL — `require` error, `class-ole-extras-matcher.php` does not exist yet. (If no local PHP: `ssh -p 6676 root@31.131.26.210 'cd /home/dobavki/public_html/wp-content/plugins/order-list-enhancer && /opt/alt/php-fpm83/usr/bin/php tests/extras/test-matcher.php'` after copying the test up — but locally the missing-file failure is enough to confirm the test runs.)
+Expected: FAIL — `require` error, `class-ole-extras-matcher.php` does not exist yet. (If no local PHP: `ssh shop 'cd $SITE/wp-content/plugins/order-list-enhancer && /opt/alt/php-fpm83/usr/bin/php tests/extras/test-matcher.php'` after copying the test up — but locally the missing-file failure is enough to confirm the test runs.)
 
 - [ ] **Step 3: Implement the matcher**
 
@@ -514,7 +514,7 @@ echo $fails ? "\n$fails FAILED\n" : "\nALL PASS\n";
 - [ ] **Step 2: Run it to verify it fails**
 
 ```bash
-ssh -p 6676 root@31.131.26.210 'PHP=/opt/alt/php-fpm83/usr/bin/php; cd /home/dobavki/public_html && $PHP /usr/local/bin/wp --allow-root eval-file wp-content/plugins/order-list-enhancer/tests/extras/it-product-addons.php'
+ssh shop 'PHP=/opt/alt/php-fpm83/usr/bin/php; cd $SITE && $PHP /usr/local/bin/wp --allow-root eval-file wp-content/plugins/order-list-enhancer/tests/extras/it-product-addons.php'
 ```
 Expected: fatal error — `Class "OLE_Extras" not found` (class not created/deployed yet).
 
@@ -693,12 +693,12 @@ class OLE_Extras {
 - [ ] **Step 4: Deploy the two files + test files to the server and run the integration test**
 
 ```bash
-rsync -az --no-perms --no-owner --no-group -e "ssh -p 6676" \
+rsync -az --no-perms --no-owner --no-group -e ssh \
   includes/class-ole-extras.php includes/class-ole-extras-matcher.php \
-  root@31.131.26.210:/home/dobavki/public_html/wp-content/plugins/order-list-enhancer/includes/
-rsync -az --no-perms --no-owner --no-group -e "ssh -p 6676" \
-  tests/ root@31.131.26.210:/home/dobavki/public_html/wp-content/plugins/order-list-enhancer/tests/
-ssh -p 6676 root@31.131.26.210 'PHP=/opt/alt/php-fpm83/usr/bin/php; cd /home/dobavki/public_html && $PHP /usr/local/bin/wp --allow-root eval "require \"wp-content/plugins/order-list-enhancer/includes/class-ole-extras-matcher.php\"; require \"wp-content/plugins/order-list-enhancer/includes/class-ole-extras.php\";" 2>&1 | head; $PHP /usr/local/bin/wp --allow-root eval-file wp-content/plugins/order-list-enhancer/tests/extras/it-product-addons.php'
+  shop:$SITE/wp-content/plugins/order-list-enhancer/includes/
+rsync -az --no-perms --no-owner --no-group -e ssh \
+  tests/ shop:$SITE/wp-content/plugins/order-list-enhancer/tests/
+ssh shop 'PHP=/opt/alt/php-fpm83/usr/bin/php; cd $SITE && $PHP /usr/local/bin/wp --allow-root eval "require \"wp-content/plugins/order-list-enhancer/includes/class-ole-extras-matcher.php\"; require \"wp-content/plugins/order-list-enhancer/includes/class-ole-extras.php\";" 2>&1 | head; $PHP /usr/local/bin/wp --allow-root eval-file wp-content/plugins/order-list-enhancer/tests/extras/it-product-addons.php'
 ```
 Expected: `ALL PASS`. (Note: `OLE_Extras`/matcher must be loadable; once Task 7 wires the `require` into the plugin bootstrap, the explicit requires here are unnecessary. Until then run the test after Task 7, or add temporary requires in the eval.)
 
@@ -776,7 +776,7 @@ echo $fails ? "\n$fails FAILED\n" : "\nALL PASS\n";
 - [ ] **Step 2: Run it to verify it fails**
 
 ```bash
-ssh -p 6676 root@31.131.26.210 'PHP=/opt/alt/php-fpm83/usr/bin/php; cd /home/dobavki/public_html && $PHP /usr/local/bin/wp --allow-root eval-file wp-content/plugins/order-list-enhancer/tests/extras/it-checkout-addons.php'
+ssh shop 'PHP=/opt/alt/php-fpm83/usr/bin/php; cd $SITE && $PHP /usr/local/bin/wp --allow-root eval-file wp-content/plugins/order-list-enhancer/tests/extras/it-checkout-addons.php'
 ```
 Expected: FAIL — `convert reports 1 extra` fails (returns 0; fee path not implemented; fee still present).
 
@@ -818,9 +818,9 @@ Add the method to the class:
 - [ ] **Step 4: Deploy + run both integration tests**
 
 ```bash
-rsync -az --no-perms --no-owner --no-group -e "ssh -p 6676" includes/class-ole-extras.php tests/ root@31.131.26.210:/home/dobavki/public_html/wp-content/plugins/order-list-enhancer/
+rsync -az --no-perms --no-owner --no-group -e ssh includes/class-ole-extras.php tests/ shop:$SITE/wp-content/plugins/order-list-enhancer/
 # note: rsync of tests/ targets the plugin tests dir
-ssh -p 6676 root@31.131.26.210 'PHP=/opt/alt/php-fpm83/usr/bin/php; cd /home/dobavki/public_html && for t in it-product-addons it-checkout-addons; do echo "== $t =="; $PHP /usr/local/bin/wp --allow-root eval-file wp-content/plugins/order-list-enhancer/tests/extras/$t.php; done'
+ssh shop 'PHP=/opt/alt/php-fpm83/usr/bin/php; cd $SITE && for t in it-product-addons it-checkout-addons; do echo "== $t =="; $PHP /usr/local/bin/wp --allow-root eval-file wp-content/plugins/order-list-enhancer/tests/extras/$t.php; done'
 ```
 Expected: both `ALL PASS`.
 
@@ -956,9 +956,9 @@ In `order-list-enhancer.php`, change `Version:` header and `OLE_VERSION` from `1
 - [ ] **Step 4: Deploy + lint + run all tests**
 
 ```bash
-rsync -az --no-perms --no-owner --no-group --exclude='.git*' --exclude='.wordpress-org' -e "ssh -p 6676" \
-  ./ root@31.131.26.210:/home/dobavki/public_html/wp-content/plugins/order-list-enhancer/
-ssh -p 6676 root@31.131.26.210 'PHP=/opt/alt/php-fpm83/usr/bin/php; WP="$PHP /usr/local/bin/wp --allow-root"; cd /home/dobavki/public_html && \
+rsync -az --no-perms --no-owner --no-group --exclude='.git*' --exclude='.wordpress-org' -e ssh \
+  ./ shop:$SITE/wp-content/plugins/order-list-enhancer/
+ssh shop 'PHP=/opt/alt/php-fpm83/usr/bin/php; WP="$PHP /usr/local/bin/wp --allow-root"; cd $SITE && \
   for f in order-list-enhancer.php includes/class-ole-extras.php includes/class-ole-extras-matcher.php includes/class-ole-plugin.php includes/class-ole-settings.php includes/class-ole-settings-page.php; do $PHP -l wp-content/plugins/order-list-enhancer/$f; done && \
   $PHP wp-content/plugins/order-list-enhancer/tests/extras/test-matcher.php && \
   for t in it-product-addons it-checkout-addons; do echo "== $t =="; $WP eval-file wp-content/plugins/order-list-enhancer/tests/extras/$t.php; done && \
