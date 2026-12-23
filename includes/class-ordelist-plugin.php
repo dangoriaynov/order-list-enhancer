@@ -18,7 +18,7 @@ class ORDELIST_Plugin {
 	}
 
 	private function __construct() {
-		new ORDELIST_Settings_Page();
+		ORDELIST_Settings_Page::init();
 		ORDELIST_Duplicates::init();
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 		add_action( 'woocommerce_admin_order_data_after_billing_address', array( 'ORDELIST_Order_Total', 'render' ) );

@@ -170,10 +170,7 @@ class ORDELIST_Print_Stock_Store {
 	}
 
 	public static function add_stock( $id, $amount ) {
-		global $wpdb;
-		$c = self::table_consumable();
-		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET stock = stock + %d, updated_at = %s WHERE id = %d', $c, (int) $amount, self::now(), (int) $id ) );
-		self::log( 0, (int) $id, (int) $amount, 'manual' );
+		self::apply_delta( (int) $id, (int) $amount, 0, 'manual' );
 		self::rearm_if_above( (int) $id );
 	}
 
@@ -311,11 +308,7 @@ class ORDELIST_Print_Stock_Store {
 		if ( ! $row || (int) $row['low_notified'] === 0 ) {
 			return;
 		}
-		$o         = ORDELIST_Settings::get();
-		$threshold = ( 'instruction' === $row['type'] )
-			? (int) $o['print_stock_threshold_instruction']
-			: (int) $o['print_stock_threshold_sticker'];
-		if ( (int) $row['stock'] > $threshold ) {
+		if ( (int) $row['stock'] > ORDELIST_Print_Stock::threshold_for( $row['type'] ) ) {
 			self::set_low_notified( (int) $id, 0 );
 		}
 	}

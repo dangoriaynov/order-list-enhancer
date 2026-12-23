@@ -7,9 +7,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Власна сторінка налаштувань (WooCommerce → Order List Enhancer) з AJAX-збереженням.
  * Кожна фіча має свій перемикач; зберігається без перезавантаження сторінки.
  */
-class ORDELIST_Settings_Page {
+class ORDELIST_Settings_Page extends ORDELIST_Admin_Page {
 
-	const SLUG = 'ordelist-settings';
+	const SLUG  = 'ordelist-settings';
+	const NONCE = 'ordelist_save_settings';
 
 	/** Дозволені теги для wp_kses при echo готових контролів (escape late). */
 	private const KSES_SWITCH = array(
@@ -30,42 +31,30 @@ class ORDELIST_Settings_Page {
 		),
 	);
 
-	public function __construct() {
-		add_action( 'admin_menu', array( $this, 'menu' ) );
-		add_action( 'admin_enqueue_scripts', array( $this, 'assets' ) );
-		add_action( 'wp_ajax_ordelist_save_settings', array( $this, 'ajax_save' ) );
-		add_action( 'wp_ajax_ordelist_refresh_nonce', array( $this, 'ajax_refresh_nonce' ) );
-		add_filter( 'plugin_action_links_' . plugin_basename( ORDELIST_FILE ), array( $this, 'action_links' ) );
+	public static function init() {
+		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
+		add_action( 'wp_ajax_ordelist_save_settings', array( __CLASS__, 'ajax_save' ) );
+		add_action( 'wp_ajax_ordelist_refresh_nonce', array( __CLASS__, 'ajax_refresh_nonce' ) );
+		add_filter( 'plugin_action_links_' . plugin_basename( ORDELIST_FILE ), array( __CLASS__, 'action_links' ) );
 	}
 
 	/**
 	 * Бърза връзка „Настройки" на екрана с плъгините.
 	 */
-	public function action_links( $links ) {
+	public static function action_links( $links ) {
 		$url      = admin_url( 'admin.php?page=' . self::SLUG );
 		$settings = '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Settings', 'ordelist' ) . '</a>';
 		array_unshift( $links, $settings );
 		return $links;
 	}
 
-	public function menu() {
-		add_submenu_page(
-			'woocommerce',
-			__( 'Order List Enhancer', 'ordelist' ),
-			__( 'Order List Enhancer', 'ordelist' ),
-			'manage_woocommerce',
-			self::SLUG,
-			array( $this, 'render' )
-		);
+	public static function menu() {
+		self::add_to_menu( __( 'Order List Enhancer', 'ordelist' ) );
 	}
 
-	private function is_settings_screen() {
-		$s = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		return $s && false !== strpos( (string) $s->id, self::SLUG );
-	}
-
-	public function assets() {
-		if ( ! $this->is_settings_screen() ) {
+	public static function assets() {
+		if ( ! self::is_screen() ) {
 			return;
 		}
 		wp_enqueue_style( 'wp-color-picker' );
@@ -80,7 +69,7 @@ class ORDELIST_Settings_Page {
 			'ORDELIST_SETTINGS',
 			array(
 				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-				'nonce'   => wp_create_nonce( 'ordelist_save_settings' ),
+				'nonce'   => wp_create_nonce( self::NONCE ),
 				'i18n'    => array(
 					'saving'  => __( 'Saving…', 'ordelist' ),
 					'saved'   => __( 'Saved.', 'ordelist' ),
@@ -181,7 +170,7 @@ class ORDELIST_Settings_Page {
 		echo '</div></div>';
 	}
 
-	public function render() {
+	public static function render() {
 		$o = ORDELIST_Settings::get();
 		?>
 		<div class="wrap">
@@ -199,10 +188,10 @@ class ORDELIST_Settings_Page {
 					);
 					?>
 					<div class="ole-tabpanels">
-						<div class="ole-tabpanel" id="orders" role="tabpanel"><?php $this->render_tab_orders( $o ); ?></div>
-						<div class="ole-tabpanel" id="checkout" role="tabpanel"><?php $this->render_tab_checkout( $o ); ?></div>
-						<div class="ole-tabpanel" id="inventory" role="tabpanel"><?php $this->render_tab_inventory( $o ); ?></div>
-						<div class="ole-tabpanel" id="phone" role="tabpanel"><?php $this->render_tab_phone( $o ); ?></div>
+						<div class="ole-tabpanel" id="orders" role="tabpanel"><?php self::render_tab_orders( $o ); ?></div>
+						<div class="ole-tabpanel" id="checkout" role="tabpanel"><?php self::render_tab_checkout( $o ); ?></div>
+						<div class="ole-tabpanel" id="inventory" role="tabpanel"><?php self::render_tab_inventory( $o ); ?></div>
+						<div class="ole-tabpanel" id="phone" role="tabpanel"><?php self::render_tab_phone( $o ); ?></div>
 					</div>
 				</div>
 				<div class="ole-savebar">
@@ -214,7 +203,7 @@ class ORDELIST_Settings_Page {
 		<?php
 	}
 
-	private function render_tab_orders( $o ) {
+	private static function render_tab_orders( $o ) {
 		$rules = $o['ship_rules'];
 		if ( empty( $rules ) ) {
 			$rules = array(
@@ -427,7 +416,7 @@ class ORDELIST_Settings_Page {
 		self::card_close();
 	}
 
-	private function render_tab_checkout( $o ) {
+	private static function render_tab_checkout( $o ) {
 		self::card_open(
 			__( 'Checkout phone validation', 'ordelist' ),
 			__( 'Validate the billing phone (Bulgarian numbers) at checkout and flag invalid ones in admin. Country code comes from the Phone tab (default 359); orders are flagged either way.', 'ordelist' ),
@@ -618,7 +607,7 @@ class ORDELIST_Settings_Page {
 		self::card_close();
 	}
 
-	private function render_tab_inventory( $o ) {
+	private static function render_tab_inventory( $o ) {
 		self::card_open(
 			__( 'Print consumables', 'ordelist' ),
 			__( 'Track sticker & instruction-sheet stock, auto-decrement at order placement, and warn when low.', 'ordelist' ),
@@ -674,7 +663,7 @@ class ORDELIST_Settings_Page {
 		self::card_close();
 	}
 
-	private function render_tab_phone( $o ) {
+	private static function render_tab_phone( $o ) {
 		self::card_open(
 			__( 'Phone numbers', 'ordelist' ),
 			__( 'Tidy phone numbers for display (leading 00 → +, add country code when missing). Never changes the database.', 'ordelist' ),
@@ -697,18 +686,15 @@ class ORDELIST_Settings_Page {
 	 * Видає свіжий nonce, коли сторінка налаштувань провисіла відкритою довше
 	 * за життя nonce (24 год) і збереження впало з 403. Права ті самі, що й у save.
 	 */
-	public function ajax_refresh_nonce() {
+	public static function ajax_refresh_nonce() {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
 			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
 		}
-		wp_send_json_success( array( 'nonce' => wp_create_nonce( 'ordelist_save_settings' ) ) );
+		wp_send_json_success( array( 'nonce' => wp_create_nonce( self::NONCE ) ) );
 	}
 
-	public function ajax_save() {
-		check_ajax_referer( 'ordelist_save_settings', 'nonce' );
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
-		}
+	public static function ajax_save() {
+		self::guard();
 		$opts = self::posted_settings();
 		update_option( ORDELIST_Settings::OPTION, $opts );
 		// Report success only if the option really holds what was submitted.

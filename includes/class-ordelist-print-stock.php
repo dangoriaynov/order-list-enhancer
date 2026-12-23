@@ -22,13 +22,7 @@ class ORDELIST_Print_Stock {
 	public static function init() {
 		ORDELIST_Print_Stock_Store::maybe_upgrade();
 
-		// Створення замовлення (класичний + Store API checkout).
-		add_action( 'woocommerce_checkout_order_processed', array( __CLASS__, 'on_order' ), 30, 1 );
-		add_action( 'woocommerce_store_api_checkout_order_processed', array( __CLASS__, 'on_order' ), 30, 1 );
-		// Переходи статусів (скасовано/повернуто/невдало/кошик і назад).
-		add_action( 'woocommerce_order_status_changed', array( __CLASS__, 'on_status_changed' ), 30, 4 );
-		add_action( 'woocommerce_trash_order', array( __CLASS__, 'on_order' ), 30, 1 );
-		add_action( 'woocommerce_untrash_order', array( __CLASS__, 'on_order' ), 30, 1 );
+		ORDELIST_Order_Events::listen( array( __CLASS__, 'reconcile' ), 30 );
 
 		// Поле «Запас наліпок» на простому товарі та на кожній варіації.
 		add_action( 'woocommerce_product_options_inventory_product_data', array( __CLASS__, 'render_simple_field' ) );
@@ -45,9 +39,6 @@ class ORDELIST_Print_Stock {
 		add_action( 'woocommerce_shop_order_list_table_custom_column', array( __CLASS__, 'render_order_column' ), 10, 2 );
 		add_filter( 'manage_edit-shop_order_columns', array( __CLASS__, 'add_order_column' ) );
 		add_action( 'manage_shop_order_posts_custom_column', array( __CLASS__, 'render_order_column_legacy' ), 10, 2 );
-
-		// Адмін-UI реєструється в своїх задачах (поля товару - Task 5; сторінка - Task 6;
-		// банер/значок - Task 7). Тут лише споживання/повернення + email.
 	}
 
 	public static function threshold_for( $type ) {
@@ -72,22 +63,6 @@ class ORDELIST_Print_Stock {
 			self::send_low_email( array(
 				array( 'id' => (int) $consumable_id, 'name' => $row['name'], 'stock' => (int) $after, 'type' => $row['type'] ),
 			) );
-		}
-	}
-
-	public static function on_order( $order_id ) {
-		$order = wc_get_order( $order_id );
-		if ( $order instanceof WC_Order ) {
-			self::reconcile( $order );
-		}
-	}
-
-	public static function on_status_changed( $order_id, $from, $to, $order ) {
-		if ( ! ( $order instanceof WC_Order ) ) {
-			$order = wc_get_order( $order_id );
-		}
-		if ( $order instanceof WC_Order ) {
-			self::reconcile( $order );
 		}
 	}
 
@@ -307,8 +282,7 @@ class ORDELIST_Print_Stock {
 			return;
 		}
 		// Don't nag on the stock page itself - it already lists everything and the link points here.
-		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		if ( $screen && false !== strpos( (string) $screen->id, ORDELIST_Print_Stock_Admin::SLUG ) ) {
+		if ( ORDELIST_Print_Stock_Admin::is_screen() ) {
 			return;
 		}
 		$o = ORDELIST_Settings::get();

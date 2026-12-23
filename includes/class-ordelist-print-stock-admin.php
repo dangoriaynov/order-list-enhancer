@@ -6,9 +6,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Сторінка запасу витратних + AJAX (інлайн-редагування, +N, CRUD аркушів).
  */
-class ORDELIST_Print_Stock_Admin {
+class ORDELIST_Print_Stock_Admin extends ORDELIST_Admin_Page {
 
-	const SLUG = 'ordelist-print-stock';
+	const SLUG  = 'ordelist-print-stock';
+	const NONCE = 'ordelist_ps';
 
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
@@ -23,38 +24,24 @@ class ORDELIST_Print_Stock_Admin {
 	}
 
 	public static function menu() {
-		add_submenu_page(
-			'woocommerce',
-			__( 'Print consumables', 'ordelist' ),
-			__( 'Print consumables', 'ordelist' ),
-			'manage_woocommerce',
-			self::SLUG,
-			array( __CLASS__, 'render' )
-		);
+		self::add_to_menu( __( 'Print consumables', 'ordelist' ) );
 	}
 
-	private static function is_screen() {
-		$s = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		return $s && false !== strpos( (string) $s->id, self::SLUG );
-	}
-
-	public static function assets( $hook ) {
+	public static function assets() {
 		if ( ! self::is_screen() ) {
 			return;
 		}
 		$o = ORDELIST_Settings::get();
-		wp_enqueue_script( 'wc-enhanced-select' );
 		wp_enqueue_media();
-		wp_enqueue_style( 'woocommerce_admin_styles' );
 		wp_enqueue_style( 'ordelist-print-stock-admin', ORDELIST_URL . 'assets/css/ole-print-stock-admin.css', array(), ORDELIST_VERSION );
-		wp_enqueue_script( 'ordelist-product-search', ORDELIST_URL . 'assets/js/ole-product-search.js', array( 'jquery', 'wc-enhanced-select' ), ORDELIST_VERSION, true );
+		self::enqueue_product_search();
 		wp_enqueue_script( 'ordelist-print-stock-admin', ORDELIST_URL . 'assets/js/ole-print-stock-admin.js', array( 'jquery', 'wc-enhanced-select', 'ordelist-product-search' ), ORDELIST_VERSION, true );
 		wp_localize_script(
 			'ordelist-print-stock-admin',
 			'ORDELIST_PS',
 			array(
 				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-				'nonce'   => wp_create_nonce( 'ordelist_ps' ),
+				'nonce'   => wp_create_nonce( self::NONCE ),
 				'i18n'    => array(
 					'saved'       => __( 'Saved.', 'ordelist' ),
 					'error'       => __( 'Failed.', 'ordelist' ),
@@ -75,13 +62,6 @@ class ORDELIST_Print_Stock_Admin {
 				),
 			)
 		);
-	}
-
-	private static function guard() {
-		check_ajax_referer( 'ordelist_ps', 'nonce' );
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
-		}
 	}
 
 	/** The stock the person saw when they typed a new one; null when the page did not say. */

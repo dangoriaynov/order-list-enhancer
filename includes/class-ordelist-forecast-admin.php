@@ -7,9 +7,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Сторінка «Планування закупівлі»: графік продажів по роках + рекомендація
  * скільки взяти на період. Уся математика - на клієнті; тут меню, ассети й AJAX.
  */
-class ORDELIST_Forecast_Admin {
+class ORDELIST_Forecast_Admin extends ORDELIST_Admin_Page {
 
-	const SLUG = 'ordelist-forecast';
+	const SLUG  = 'ordelist-forecast';
+	const NONCE = 'ordelist_fc';
 
 	public static function init() {
 		// Таблиця партій потрібна для залишків - гарантуємо її наявність (ідемпотентно).
@@ -23,41 +24,26 @@ class ORDELIST_Forecast_Admin {
 	}
 
 	public static function menu() {
-		add_submenu_page(
-			'woocommerce',
-			__( 'Purchase planning', 'ordelist' ),
-			__( 'Purchase planning', 'ordelist' ),
-			'manage_woocommerce',
-			self::SLUG,
-			array( __CLASS__, 'render' )
-		);
+		self::add_to_menu( __( 'Purchase planning', 'ordelist' ) );
 	}
 
-	private static function is_screen() {
-		$s = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		return $s && false !== strpos( (string) $s->id, self::SLUG );
-	}
-
-	public static function assets( $hook ) {
+	public static function assets() {
 		if ( ! self::is_screen() ) {
 			return;
 		}
 		$o = ORDELIST_Settings::get();
-		wp_enqueue_script( 'wc-enhanced-select' );
-		wp_enqueue_style( 'woocommerce_admin_styles' );
 		wp_enqueue_style( 'ordelist-forecast', ORDELIST_URL . 'assets/css/ole-forecast.css', array(), ORDELIST_VERSION );
 		wp_enqueue_script( 'ordelist-chartjs', ORDELIST_URL . 'assets/vendor/chartjs/chart.umd.js', array(), '4.5.1', true );
 		wp_enqueue_script( 'ordelist-forecast-calc', ORDELIST_URL . 'assets/js/ole-forecast-calc.js', array(), ORDELIST_VERSION, true );
-		wp_enqueue_style( 'ordelist-datepicker', ORDELIST_URL . 'assets/css/ole-datepicker.css', array(), ORDELIST_VERSION );
-		wp_enqueue_script( 'ordelist-datepicker', ORDELIST_URL . 'assets/js/ole-datepicker.js', array( 'jquery', 'jquery-ui-datepicker' ), ORDELIST_VERSION, true );
-		wp_enqueue_script( 'ordelist-product-search', ORDELIST_URL . 'assets/js/ole-product-search.js', array( 'jquery', 'wc-enhanced-select' ), ORDELIST_VERSION, true );
+		self::enqueue_datepicker();
+		self::enqueue_product_search();
 		wp_enqueue_script( 'ordelist-forecast', ORDELIST_URL . 'assets/js/ole-forecast.js', array( 'jquery', 'wc-enhanced-select', 'ordelist-chartjs', 'ordelist-forecast-calc', 'ordelist-datepicker', 'ordelist-product-search' ), ORDELIST_VERSION, true );
 		wp_localize_script(
 			'ordelist-forecast',
 			'ORDELIST_FC',
 			array(
 				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-				'nonce'   => wp_create_nonce( 'ordelist_fc' ),
+				'nonce'   => wp_create_nonce( self::NONCE ),
 				'today'   => current_time( 'Y-m-d' ),
 				'margin'  => (int) $o['forecast_margin'],
 				'i18n'    => array(
@@ -115,13 +101,6 @@ class ORDELIST_Forecast_Admin {
 		return $products;
 	}
 
-	private static function guard() {
-		check_ajax_referer( 'ordelist_fc', 'nonce' );
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'message' => 'forbidden' ), 403 );
-		}
-	}
-
 	// phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce verified first via self::guard() (check_ajax_referer).
 	public static function ajax_series() {
 		self::guard();
@@ -144,14 +123,7 @@ class ORDELIST_Forecast_Admin {
 		if ( ! $p || $qty <= 0 || null === $expiry || $p->is_type( 'variable' ) ) {
 			wp_send_json_error( array( 'message' => 'bad_input' ), 400 );
 		}
-		if ( $p->is_type( 'variation' ) ) {
-			$product_id   = (int) $p->get_parent_id();
-			$variation_id = (int) $p->get_id();
-		} else {
-			$product_id   = (int) $p->get_id();
-			$variation_id = 0;
-		}
-		ORDELIST_Warranty_Store::add_batch( $product_id, $variation_id, $expiry, $qty, '' );
+		ORDELIST_Warranty_Store::add_product_batch( $p, $expiry, $qty, '' );
 		ORDELIST_Warranty::run_check(); // нова партія може вже бути у вікні попередження
 		wp_send_json_success( array( 'ok' => true ) );
 	}
