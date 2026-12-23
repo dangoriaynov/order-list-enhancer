@@ -81,110 +81,104 @@ class ORDELIST_Extras {
 	/** Конвертує Product Add-Ons на товарних рядках. */
 	private static function convert_product_addons( WC_Order $order, $index, &$notes ) {
 		$count = 0;
-		foreach ( $order->get_items( 'line_item' ) as $item_id => $item ) {
+		foreach ( $order->get_items( 'line_item' ) as $item ) {
 			$pao = $item->get_meta( '_pao_ids' );
-			if ( ! is_array( $pao ) || empty( $pao ) ) {
-				continue;
+			if ( is_array( $pao ) && $pao ) {
+				$count += self::convert_item_addons( $order, $item, array_values( $pao ), $index, $notes );
 			}
-			$pao       = array_values( $pao );
-			$addons    = ORDELIST_Extras_Matcher::parse_addons( $pao );
-			$pao_total = (float) $item->get_meta( '_pao_total' );
+		}
+		return $count;
+	}
 
-			// Safety: only proceed if the parsed add-on prices reconcile with _pao_total.
-			if ( ! ORDELIST_Extras_Matcher::prices_balance( $addons, $pao_total ) ) {
-				continue;
-			}
+	/** Виносить зіставлені екстри одного рядка; повертає їх кількість. */
+	private static function convert_item_addons( WC_Order $order, $item, $pao, $index, &$notes ) {
+		$addons = ORDELIST_Extras_Matcher::parse_addons( $pao );
+		// Safety: only proceed if the parsed add-on prices reconcile with _pao_total.
+		if ( ! ORDELIST_Extras_Matcher::prices_balance( $addons, (float) $item->get_meta( '_pao_total' ) ) ) {
+			return 0;
+		}
 
-			$keep_pao   = array();   // _pao_ids entries to keep (unconverted)
-			$moved      = array();   // provenance for the parent
-			$drop_label = array();   // visible field=>label rows to drop
+		$keep_pao = array(); // _pao_ids entries to keep (unconverted)
+		$moved    = array(); // provenance for the parent
+		$labels   = array(); // visible field=>label rows to drop
 
-			// Знімок ДО змін: податок батьківського рядка ділимо пропорційно до ціни,
-			// щоб перенести його частку на винесені рядки й лишити суму податку сталою.
-			$orig_subtotal = (float) $item->get_subtotal();
-			$orig_taxes    = $item->get_taxes();
-			$moved_price   = 0.0;
-			// The add-on's price is before the coupon; it takes its share of the discount along.
-			$paid_share    = $orig_subtotal > 0 ? (float) $item->get_total() / $orig_subtotal : 1.0;
+		// Знімок ДО змін: податок батьківського рядка ділимо пропорційно до ціни,
+		// щоб перенести його частку на винесені рядки й лишити суму податку сталою.
+		$orig_subtotal = (float) $item->get_subtotal();
+		$orig_taxes    = $item->get_taxes();
+		$moved_price   = 0.0;
+		// The add-on's price is before the coupon; it takes its share of the discount along.
+		$paid_share    = $orig_subtotal > 0 ? (float) $item->get_total() / $orig_subtotal : 1.0;
 
-			foreach ( $addons as $idx => $a ) {
-				$pid = ORDELIST_Extras_Matcher::match( $index, $a['label'] );
-				if ( ! $pid || 'flat_fee' !== $a['price_type'] ) {
-					$keep_pao[] = $pao[ $idx ];
-					continue;
-				}
-				$price      = (float) $a['price'];
-				$left       = (float) $item->get_subtotal();
-				if ( $price > $left + 0.005 ) {
-					$keep_pao[] = $pao[ $idx ]; // dearer than its own line: moving it would leave a negative one
-					continue;
-				}
+		foreach ( $addons as $idx => $a ) {
+			$pid    = ORDELIST_Extras_Matcher::match( $index, $a['label'] );
+			$price  = (float) $a['price'];
+			$left   = (float) $item->get_subtotal();
+			$new_id = 0;
+			// An extra dearer than its own line stays: moving it would leave a negative one.
+			if ( $pid && 'flat_fee' === $a['price_type'] && $price <= $left + 0.005 ) {
 				$paid       = min( (float) $item->get_total(), 1.0 === $paid_share ? $price : round( $price * $paid_share, wc_get_price_decimals() ) );
-				$qty        = ORDELIST_Extras_Matcher::parse_qty( $a['label'] );
-				$line_taxes = ( $orig_subtotal > 0 )
-					? ORDELIST_Extras_Matcher::scale_taxes( $orig_taxes, $price / $orig_subtotal )
-					: null;
-				$new_id     = self::add_product_line( $order, $pid, $paid, array(
+				$line_taxes = $orig_subtotal > 0 ? ORDELIST_Extras_Matcher::scale_taxes( $orig_taxes, $price / $orig_subtotal ) : null;
+				$origin     = array(
 					'source'   => 'pa',
 					'label'    => $a['label'],
 					'price'    => $price,
-					'src_item' => $item_id,
-				), $qty, $line_taxes, $price );
-				if ( 0 === $new_id ) {
-					$keep_pao[] = $pao[ $idx ];
-					continue;
-				}
-				$item->set_subtotal( max( 0.0, $left - $price ) );
-				$item->set_total( (float) $item->get_total() - $paid );
-				$moved_price += $price;
-				$drop_label[ $a['field'] ][] = $a['label'];
-				$moved[] = array( 'label' => $a['label'], 'price' => $price, 'item' => $new_id );
-				$notes[] = sprintf( '«%s» → %s (%s)', $a['label'], self::product_name( $pid ), self::money( $price, $order ) );
-				++$count;
+					'src_item' => $item->get_id(),
+				);
+				$new_id     = self::add_product_line( $order, $pid, $paid, $origin, ORDELIST_Extras_Matcher::parse_qty( $a['label'] ), $line_taxes, $price );
 			}
-
-			if ( empty( $moved ) ) {
+			if ( 0 === $new_id ) {
+				$keep_pao[] = $pao[ $idx ];
 				continue;
 			}
-
-			// Лишаємо батьківському рядку тільки його частку податку (решта пішла на винесені).
-			if ( $orig_subtotal > 0 ) {
-				$remaining = max( 0.0, 1.0 - $moved_price / $orig_subtotal );
-				$item->set_taxes( ORDELIST_Extras_Matcher::scale_taxes( $orig_taxes, $remaining ) );
-			}
-
-			// Rewrite _pao_ids / _pao_total to keep only unconverted add-ons.
-			$kept_total = 0.0;
-			foreach ( $keep_pao as $k ) {
-				$kept_total += isset( $k['raw_price'] ) ? (float) $k['raw_price'] : 0.0;
-			}
-			if ( $keep_pao ) {
-				$item->update_meta_data( '_pao_ids', array_values( $keep_pao ) );
-				$item->update_meta_data( '_pao_total', $kept_total );
-			} else {
-				$item->delete_meta_data( '_pao_ids' );
-				$item->delete_meta_data( '_pao_total' );
-			}
-
-			// Remove the visible field=>label rows for converted add-ons (keep unconverted values).
-			foreach ( $drop_label as $field => $converted_vals ) {
-				$remaining = array();
-				foreach ( $item->get_meta( $field, false ) as $meta ) {
-					if ( ! in_array( (string) $meta->value, $converted_vals, true ) ) {
-						$remaining[] = (string) $meta->value;
-					}
-				}
-				$item->delete_meta_data( $field );
-				foreach ( $remaining as $v ) {
-					$item->add_meta_data( $field, $v, false );
-				}
-			}
-
-			// Provenance for admin display (hidden from invoices).
-			$item->update_meta_data( '_ordelist_extra_moved', $moved );
-			$item->save();
+			$item->set_subtotal( max( 0.0, $left - $price ) );
+			$item->set_total( (float) $item->get_total() - $paid );
+			$moved_price            += $price;
+			$labels[ $a['field'] ][] = $a['label'];
+			$moved[]                 = array( 'label' => $a['label'], 'price' => $price, 'item' => $new_id );
+			$notes[]                 = sprintf( '«%s» → %s (%s)', $a['label'], self::product_name( $pid ), self::money( $price, $order ) );
 		}
-		return $count;
+		if ( empty( $moved ) ) {
+			return 0;
+		}
+
+		// Лишаємо батьківському рядку тільки його частку податку (решта пішла на винесені).
+		if ( $orig_subtotal > 0 ) {
+			$item->set_taxes( ORDELIST_Extras_Matcher::scale_taxes( $orig_taxes, max( 0.0, 1.0 - $moved_price / $orig_subtotal ) ) );
+		}
+		self::keep_addons( $item, $keep_pao, $labels );
+		// Provenance for admin display (hidden from invoices).
+		$item->update_meta_data( '_ordelist_extra_moved', $moved );
+		$item->save();
+		return count( $moved );
+	}
+
+	/**
+	 * Лишає в метаданих рядка тільки невинесені екстри.
+	 *
+	 * @param array $keep_pao записи _pao_ids, що лишаються.
+	 * @param array $labels   видимі рядки, які прибрати: [ поле => [ значення, … ] ].
+	 */
+	private static function keep_addons( $item, $keep_pao, $labels ) {
+		if ( $keep_pao ) {
+			$item->update_meta_data( '_pao_ids', $keep_pao );
+			$item->update_meta_data( '_pao_total', (float) array_sum( array_map( 'floatval', array_column( $keep_pao, 'raw_price' ) ) ) );
+		} else {
+			$item->delete_meta_data( '_pao_ids' );
+			$item->delete_meta_data( '_pao_total' );
+		}
+		foreach ( $labels as $field => $converted ) {
+			$remaining = array();
+			foreach ( $item->get_meta( $field, false ) as $meta ) {
+				if ( ! in_array( (string) $meta->value, $converted, true ) ) {
+					$remaining[] = (string) $meta->value;
+				}
+			}
+			$item->delete_meta_data( $field );
+			foreach ( $remaining as $value ) {
+				$item->add_meta_data( $field, $value, false );
+			}
+		}
 	}
 
 	/**
@@ -233,137 +227,129 @@ class ORDELIST_Extras {
 	 * пропорційно до каталожних цін, залишок - на базовий рядок, тож сума рядка стала.
 	 */
 	private static function convert_combo_lines( WC_Order $order, $combos, &$notes ) {
-		$count     = 0;
-		$precision = function_exists( 'wc_get_price_decimals' ) ? wc_get_price_decimals() : 2;
-		$reduced   = self::stock_reduced( $order );
-
-		foreach ( $order->get_items( 'line_item' ) as $item_id => $item ) {
+		$count = 0;
+		foreach ( $order->get_items( 'line_item' ) as $item ) {
 			if ( $item->get_meta( '_ordelist_combo_split' ) ) {
 				continue; // цей рядок уже розділено
 			}
-			$vid = (int) $item->get_variation_id();
-			$pid = (int) $item->get_product_id();
-			$key = isset( $combos[ $vid ] ) ? $vid : ( isset( $combos[ $pid ] ) ? $pid : 0 );
-			if ( ! $key ) {
-				continue;
+			$vid   = (int) $item->get_variation_id();
+			$combo = $combos[ $vid ] ?? $combos[ (int) $item->get_product_id() ] ?? null;
+			$base  = $combo ? wc_get_product( $combo['base'] ) : null;
+			$parts = $base ? self::combo_parts( $combo['parts'], max( 1, (int) $item->get_quantity() ) ) : array();
+			if ( $parts ) {
+				$count += self::split_combo_line( $order, $item, $base, $parts, $notes );
 			}
-			$base = wc_get_product( $combos[ $key ]['base'] );
-			if ( ! $base ) {
-				continue;
-			}
-
-			// Опорні (каталожні) ціни: база + кожен компонент з його кількістю.
-			$line_qty = max( 1, (int) $item->get_quantity() );
-			$refs     = array( 'base' => (float) $base->get_price() );
-			$parts    = array();
-			foreach ( $combos[ $key ]['parts'] as $i => $p ) {
-				$prod = wc_get_product( $p['product'] );
-				if ( ! $prod ) {
-					$parts = null;
-					break;
-				}
-				$parts[ $i ] = array(
-					'product' => $prod,
-					'qty'     => (int) $p['qty'] * $line_qty,
-				);
-				$refs[ $i ]  = (float) $prod->get_price() * (int) $p['qty'];
-			}
-			if ( empty( $parts ) ) {
-				continue; // компонент не знайдено - рядок не чіпаємо
-			}
-
-			$orig_name     = $item->get_name();
-			$orig_subtotal = (float) $item->get_subtotal();
-			$orig_total    = (float) $item->get_total();
-			$orig_taxes    = $item->get_taxes();
-			$orig_cost     = (float) $item->get_meta( '_wc_cog_item_total_cost' );
-			$sub_share     = ORDELIST_Extras_Matcher::split_amount( $orig_subtotal, $refs, 'base', $precision );
-			$tot_share     = ORDELIST_Extras_Matcher::split_amount( $orig_total, $refs, 'base', $precision );
-
-			// Компоненти - окремими рядками; податок переносимо часткою від subtotal.
-			$moved      = array();
-			$cost_delta = 0.0;
-			foreach ( $parts as $i => $part ) {
-				$taxes  = ( $orig_subtotal > 0 )
-					? ORDELIST_Extras_Matcher::scale_taxes( $orig_taxes, $sub_share[ $i ] / $orig_subtotal )
-					: null;
-				$new_id = self::add_product_line(
-					$order,
-					$part['product']->get_id(),
-					$tot_share[ $i ],
-					array(
-						'source'   => 'combo',
-						'label'    => $orig_name,
-						'price'    => $tot_share[ $i ],
-						'src_item' => $item_id,
-					),
-					$part['qty'],
-					$taxes,
-					$sub_share[ $i ],
-					true
-				);
-				if ( 0 === $new_id ) {
-					continue;
-				}
-				$cost_delta += (float) self::cost_of( $part['product'], $part['qty'] );
-				$moved[]     = array(
-					'name'   => self::product_name( $part['product']->get_id() ),
-					'qty'    => $part['qty'],
-					'amount' => $tot_share[ $i ],
-					'item'   => $new_id,
-				);
-				++$count;
-			}
-			if ( empty( $moved ) ) {
-				continue;
-			}
-
-			// Базовий рядок: міняємо товар на місці (зв'язок з бандлом лишається цілим).
-			$old_product = $item->get_product();
-			if ( $old_product && $old_product->is_type( 'variation' ) ) {
-				// Ті самі ключі, які ставить WC_Order_Item_Product::set_product().
-				$old_attrs = is_callable( array( $old_product, 'get_variation_attributes' ) )
-					? $old_product->get_variation_attributes()
-					: (array) $old_product->get_attributes();
-				foreach ( array_keys( (array) $old_attrs ) as $akey ) {
-					$item->delete_meta_data( str_replace( 'attribute_', '', $akey ) );
-				}
-			}
-			$item->set_product( $base );
-			$item->set_variation_id( $base->is_type( 'variation' ) ? $base->get_id() : 0 );
-			$item->set_subtotal( $sub_share['base'] );
-			$item->set_total( $tot_share['base'] );
-			if ( $orig_subtotal > 0 ) {
-				$item->set_taxes( ORDELIST_Extras_Matcher::scale_taxes( $orig_taxes, $sub_share['base'] / $orig_subtotal ) );
-			}
-			$new_base_cost = self::sync_item_cost( $item, $base, $line_qty );
-			$cost_delta   += ( null === $new_base_cost ? $orig_cost : $new_base_cost ) - $orig_cost;
-			$item->update_meta_data(
-				'_ordelist_combo_split',
-				array(
-					'label' => $orig_name,
-					'price' => $orig_total,
-					'base'  => array(
-						'name'   => self::product_name( $base->get_id() ),
-						'amount' => $tot_share['base'],
-					),
-					'parts' => $moved,
-				)
-			);
-			if ( $reduced ) {
-				self::move_line_stock( $item, $old_product, $base, $line_qty );
-			}
-			$item->save();
-
-			self::adjust_order_cost( $order, $cost_delta );
-
-			$summary = array( sprintf( '%s (%s)', self::product_name( $base->get_id() ), self::money( $tot_share['base'], $order ) ) );
-			foreach ( $moved as $m ) {
-				$summary[] = sprintf( '%s x%d (%s)', $m['name'], $m['qty'], self::money( $m['amount'], $order ) );
-			}
-			$notes[] = sprintf( '«%s» (%s) → %s', $orig_name, self::money( $orig_total, $order ), implode( ' + ', $summary ) );
 		}
 		return $count;
+	}
+
+	/** Компоненти рядка; [] - якщо хоч одного товару немає, тоді рядок не чіпаємо. */
+	private static function combo_parts( $config, $line_qty ) {
+		$parts = array();
+		foreach ( $config as $i => $p ) {
+			$product = wc_get_product( $p['product'] );
+			if ( ! $product ) {
+				return array();
+			}
+			$parts[ $i ] = array(
+				'product' => $product,
+				'qty'     => (int) $p['qty'] * $line_qty,
+				'ref'     => (float) $product->get_price() * (int) $p['qty'], // каталожна ціна на одне комбо
+			);
+		}
+		return $parts;
+	}
+
+	/** Розділяє один комбо-рядок; повертає кількість доданих рядків. */
+	private static function split_combo_line( WC_Order $order, $item, $base, $parts, &$notes ) {
+		$line_qty      = max( 1, (int) $item->get_quantity() );
+		$precision     = wc_get_price_decimals();
+		$orig_name     = $item->get_name();
+		$orig_subtotal = (float) $item->get_subtotal();
+		$orig_total    = (float) $item->get_total();
+		$orig_taxes    = $item->get_taxes();
+		$orig_cost     = (float) $item->get_meta( '_wc_cog_item_total_cost' );
+		$refs          = array( 'base' => (float) $base->get_price() ) + array_column( $parts, 'ref' );
+		$sub_share     = ORDELIST_Extras_Matcher::split_amount( $orig_subtotal, $refs, 'base', $precision );
+		$tot_share     = ORDELIST_Extras_Matcher::split_amount( $orig_total, $refs, 'base', $precision );
+		// Податок переносимо часткою від subtotal.
+		$taxes_of      = function ( $key ) use ( $orig_taxes, $orig_subtotal, $sub_share ) {
+			return $orig_subtotal > 0 ? ORDELIST_Extras_Matcher::scale_taxes( $orig_taxes, $sub_share[ $key ] / $orig_subtotal ) : null;
+		};
+
+		// Компоненти - окремими рядками.
+		$moved      = array();
+		$cost_delta = 0.0;
+		foreach ( $parts as $i => $part ) {
+			$origin = array(
+				'source'   => 'combo',
+				'label'    => $orig_name,
+				'price'    => $tot_share[ $i ],
+				'src_item' => $item->get_id(),
+			);
+			$new_id = self::add_product_line( $order, $part['product']->get_id(), $tot_share[ $i ], $origin, $part['qty'], $taxes_of( $i ), $sub_share[ $i ], true );
+			if ( 0 === $new_id ) {
+				continue;
+			}
+			$cost_delta += (float) self::cost_of( $part['product'], $part['qty'] );
+			$moved[]     = array(
+				'name'   => self::product_name( $part['product']->get_id() ),
+				'qty'    => $part['qty'],
+				'amount' => $tot_share[ $i ],
+				'item'   => $new_id,
+			);
+		}
+		if ( empty( $moved ) ) {
+			return 0;
+		}
+
+		$old_product = $item->get_product();
+		self::replace_product( $item, $old_product, $base );
+		$item->set_subtotal( $sub_share['base'] );
+		$item->set_total( $tot_share['base'] );
+		$base_taxes = $taxes_of( 'base' );
+		if ( null !== $base_taxes ) {
+			$item->set_taxes( $base_taxes );
+		}
+		$new_base_cost = self::sync_item_cost( $item, $base, $line_qty );
+		$cost_delta   += ( null === $new_base_cost ? $orig_cost : $new_base_cost ) - $orig_cost;
+		$base_name     = self::product_name( $base->get_id() );
+		$item->update_meta_data(
+			'_ordelist_combo_split',
+			array(
+				'label' => $orig_name,
+				'price' => $orig_total,
+				'base'  => array(
+					'name'   => $base_name,
+					'amount' => $tot_share['base'],
+				),
+				'parts' => $moved,
+			)
+		);
+		if ( self::stock_reduced( $order ) ) {
+			self::move_line_stock( $item, $old_product, $base, $line_qty );
+		}
+		$item->save();
+		self::adjust_order_cost( $order, $cost_delta );
+
+		$summary = array( sprintf( '%s (%s)', $base_name, self::money( $tot_share['base'], $order ) ) );
+		foreach ( $moved as $m ) {
+			$summary[] = sprintf( '%s x%d (%s)', $m['name'], $m['qty'], self::money( $m['amount'], $order ) );
+		}
+		$notes[] = sprintf( '«%s» (%s) → %s', $orig_name, self::money( $orig_total, $order ), implode( ' + ', $summary ) );
+		return count( $moved );
+	}
+
+	/** Міняє товар рядка на місці: зв'язок з бандлом лишається цілим. */
+	private static function replace_product( $item, $old_product, $product ) {
+		if ( $old_product && $old_product->is_type( 'variation' ) ) {
+			// Ті самі ключі, які ставить WC_Order_Item_Product::set_product().
+			foreach ( array_keys( $old_product->get_variation_attributes() ) as $key ) {
+				$item->delete_meta_data( str_replace( 'attribute_', '', $key ) );
+			}
+		}
+		$item->set_product( $product );
+		$item->set_variation_id( $product->is_type( 'variation' ) ? $product->get_id() : 0 );
 	}
 
 	/**
