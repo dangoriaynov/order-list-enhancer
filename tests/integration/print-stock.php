@@ -131,3 +131,52 @@ it( 'saving a product with an empty sticker field leaves its stock alone', funct
 	ORDELIST_Print_Stock::save_simple_field( $p->get_id() );
 	same( 40, printed( $sticker ), 'filled field' );
 } );
+
+it( 'saving a product form opened long ago keeps what orders took meanwhile', function () {
+	$p       = product();
+	$sticker = sticker( $p, 100 );
+	$_POST['_ordelist_sticker_stock_was'] = '100';
+	$_POST['_ordelist_sticker_stock']     = '100';
+	place( order( array( array( $p, 4 ) ) ) );
+	ORDELIST_Print_Stock::save_simple_field( $p->get_id() );
+	same( 96, printed( $sticker ), 'field not touched' );
+	$_POST['_ordelist_sticker_stock'] = '150';
+	ORDELIST_Print_Stock::save_simple_field( $p->get_id() );
+	same( 146, printed( $sticker ), '50 more were printed' );
+
+	list( $v )  = variations( 'Shirt', array( 'S' ) );
+	$own        = sticker( $v, 30 );
+	$_POST['_ordelist_sticker_stock_var_was'] = array( 2 => '30' );
+	$_POST['_ordelist_sticker_stock_var']     = array( 2 => '30' );
+	place( order( array( array( $v, 1 ) ) ) );
+	ORDELIST_Print_Stock::save_variation_field( $v->get_id(), 2 );
+	same( 29, printed( $own ), 'variation' );
+} );
+
+it( 'the form sends the stock it was opened with', function () {
+	global $post;
+	$p = product();
+	sticker( $p, 12 );
+	require_once WC_ABSPATH . 'includes/admin/wc-meta-box-functions.php';
+	$post = get_post( $p->get_id() ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+	ob_start();
+	ORDELIST_Print_Stock::render_simple_field();
+	contains( 'name="_ordelist_sticker_stock_was" value="12"', ob_get_clean(), 'field' );
+} );
+
+it( 'a correction on the stock page keeps what orders took meanwhile', function () {
+	as_shop_manager();
+	$p       = product();
+	$sticker = sticker( $p, 100 );
+	$sheet   = ORDELIST_Print_Stock_Store::create_sheet( 'Sheet', array( $p->get_id() ), 50 );
+	place( order( array( array( $p, 4 ) ) ) );
+
+	$answer = ajax( 'ordelist_ps_set_stock', 'ordelist_ps', array( 'id' => $sticker, 'stock' => '120', 'was' => '100' ) );
+	same( array( 116, 116 ), array( $answer['data']['stock'], printed( $sticker ) ), 'stickers' );
+	$answer = ajax( 'ordelist_ps_save_sheet', 'ordelist_ps', array( 'id' => $sheet, 'name' => 'Renamed', 'products' => array( $p->get_id() ), 'stock' => '50', 'was' => '50' ) );
+	same( array( 49, 49 ), array( $answer['data']['stock'], printed( $sheet ) ), 'sheet that was only renamed' );
+	same( 'Renamed', ORDELIST_Print_Stock_Store::get_consumable( $sheet )['name'], 'name' );
+
+	$answer = ajax( 'ordelist_ps_set_stock', 'ordelist_ps', array( 'id' => $sticker, 'stock' => '7' ) );
+	same( 7, $answer['data']['stock'], 'a page that does not say what it showed sets the number' );
+} );

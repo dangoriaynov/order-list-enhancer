@@ -117,16 +117,18 @@ class ORDELIST_Warranty_Admin {
 		$expiry = isset( $_POST['expiry'] ) ? self::clean_date( sanitize_text_field( wp_unslash( $_POST['expiry'] ) ) ) : '';
 		$qty    = isset( $_POST['qty'] ) ? (int) $_POST['qty'] : 0;
 		$note   = isset( $_POST['note'] ) ? mb_substr( sanitize_text_field( wp_unslash( $_POST['note'] ) ), 0, 200 ) : '';
+		$was    = isset( $_POST['was'] ) && is_numeric( $_POST['was'] ) ? (int) $_POST['was'] : null;
 		if ( ! $id || '' === $expiry ) {
 			wp_send_json_error( array( 'message' => 'bad_input' ), 400 );
 		}
-		if ( ! ORDELIST_Warranty_Store::update_batch( $id, $expiry, $qty, $note ) ) {
+		if ( ! ORDELIST_Warranty_Store::update_batch( $id, $expiry, $qty, $note, $was ) ) {
 			wp_send_json_error( array( 'message' => 'not_found' ), 404 );
 		}
 		ORDELIST_Warranty::run_check(); // зміна дати могла переозброїти сповіщення
 		$row = ORDELIST_Warranty_Store::get_batch( $id );
 		wp_send_json_success(
 			array(
+				'qty'          => (int) $row['qty'],
 				'status'       => self::status_class( $row ),
 				'status_label' => self::status_label( $row ),
 			)

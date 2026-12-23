@@ -49,13 +49,25 @@
 	$( function () { $( '.ole-ps-sticker-new' ).each( function () { syncStickerAddBtn( $( this ) ); } ); } );
 	$( document ).on( 'change', '.ole-ps-sticker-product', function () { syncStickerAddBtn( $( this ).closest( 'tr' ) ); } );
 
-	// Set absolute stock (stickers table).
+	// defaultValue is the number the person was shown; the server applies only the difference from it.
+	function showStock( $input, stock ) {
+		$input.val( stock ).prop( 'defaultValue', stock );
+	}
+
+	// Correct the stock (stickers table).
 	$( document ).on( 'click', '.ole-ps-save', function () {
-		var row   = $( this ).closest( 'tr' );
-		var stock = row.find( '.ole-ps-stock' ).val();
-		post( 'ordelist_ps_set_stock', { id: row.data( 'id' ), stock: stock } )
-			.done( function () { applyStatus( row, stock, TH.sticker ); flash( row ); } )
-			.fail( function () { window.alert( ORDELIST_PS.i18n.error ); } );
+		var $btn   = $( this );
+		var row    = $btn.closest( 'tr' );
+		var $input = row.find( '.ole-ps-stock' );
+		$btn.prop( 'disabled', true ); // a second click would apply the difference twice
+		post( 'ordelist_ps_set_stock', { id: row.data( 'id' ), stock: $input.val(), was: $input.prop( 'defaultValue' ) } )
+			.done( function ( r ) {
+				showStock( $input, r.data.stock );
+				applyStatus( row, r.data.stock, TH.sticker );
+				flash( row );
+			} )
+			.fail( function () { window.alert( ORDELIST_PS.i18n.error ); } )
+			.always( function () { $btn.prop( 'disabled', false ); } );
 	} );
 
 	// Add printed copies (stickers table).
@@ -65,7 +77,7 @@
 		if ( null === n || '' === n ) { return; }
 		post( 'ordelist_ps_add_stock', { id: row.data( 'id' ), amount: parseInt( n, 10 ) || 0 } )
 			.done( function ( r ) {
-				row.find( '.ole-ps-stock' ).val( r.data.stock );
+				showStock( row.find( '.ole-ps-stock' ), r.data.stock );
 				applyStatus( row, r.data.stock, TH.sticker );
 				flash( row );
 			} )
@@ -96,16 +108,19 @@
 		var name  = $.trim( row.find( '.ole-ps-sheet-name' ).val() || '' );
 		if ( '' === name ) { row.find( '.ole-ps-sheet-name' ).focus(); return; } // a sheet needs a name - skip the doomed round-trip
 		var isNew = row.hasClass( 'ole-ps-sheet-new' );
-		var stock = row.find( '.ole-ps-sheet-stock' ).val();
+		var $stock = row.find( '.ole-ps-sheet-stock' );
 		$btn.prop( 'disabled', true );
 		post( 'ordelist_ps_save_sheet', {
 			id: row.data( 'id' ),
 			name: name,
-			stock: stock,
+			stock: $stock.val(),
+			was: $stock.prop( 'defaultValue' ),
 			products: row.find( '.ole-ps-sheet-products' ).val() || []
 		} ).done( function ( r ) {
-			if ( isNew ) { promoteNewRow( row, ( r && r.data ) || {} ); }
-			else { applyStatus( row, stock, TH.instruction ); flash( row ); }
+			var d = ( r && r.data ) || {};
+			showStock( $stock, d.stock );
+			if ( isNew ) { promoteNewRow( row, d ); }
+			else { applyStatus( row, d.stock, TH.instruction ); flash( row ); }
 		} ).fail( function () {
 			window.alert( ORDELIST_PS.i18n.error );
 		} ).always( function () {
@@ -169,7 +184,7 @@
 			$tbody.find( '.ole-ps-sticker-new' ).before( $tr );
 		}
 		if ( typeof d.name !== 'undefined' ) { $tr.children( 'td' ).eq( 0 ).text( d.name ); }
-		if ( typeof d.stock !== 'undefined' ) { $tr.find( '.ole-ps-stock' ).val( parseInt( d.stock, 10 ) ); }
+		if ( typeof d.stock !== 'undefined' ) { showStock( $tr.find( '.ole-ps-stock' ), parseInt( d.stock, 10 ) ); }
 		applyStatus( $tr, d.stock, TH.sticker );
 		flash( $tr );
 	}

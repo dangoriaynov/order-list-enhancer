@@ -102,3 +102,15 @@ it( 'switching the feature off stops the daily check', function () {
 	ORDELIST_Warranty::run_check();
 	same( 0, count( Shop_Tests::$mails ), 'mails' );
 } );
+
+it( 'editing a batch keeps what orders took meanwhile', function () {
+	as_shop_manager();
+	$p  = product();
+	$id = batch( $p, '2030-05-01', 10 );
+	place( order( array( array( $p, 3 ) ) ) );
+	$answer = ajax( 'ordelist_wr_save', 'ordelist_wr', array( 'id' => $id, 'expiry' => '2030-06-01', 'qty' => '10', 'was' => '10', 'note' => 'shelf' ) );
+	same( array( 7, 7 ), array( $answer['data']['qty'], left( $id )[0] ), 'only the date was changed' );
+	same( '2030-06-01', ORDELIST_Warranty_Store::get_batch( $id )['expiry'], 'date' );
+	ajax( 'ordelist_wr_save', 'ordelist_wr', array( 'id' => $id, 'expiry' => '2030-06-01', 'qty' => '12', 'was' => '7', 'note' => 'shelf' ) );
+	same( array( 12 ), left( $id ), 'five more arrived' );
+} );

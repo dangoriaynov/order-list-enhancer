@@ -133,3 +133,32 @@ function move( WC_Order $order, $status ) {
 	$order->update_status( $status );
 	return wc_get_order( $order->get_id() );
 }
+
+/** What the server answers to an admin-ajax request. */
+function ajax( $action, $nonce_of, array $fields = array() ) {
+	$nonce    = wp_create_nonce( $nonce_of );
+	$_POST    = array_merge( $fields, array( 'nonce' => $nonce ) );
+	$_REQUEST = $_POST;
+	$stop     = function () {
+		return function () {
+			throw new RuntimeException( 'answered' );
+		};
+	};
+	add_filter( 'wp_doing_ajax', '__return_true' );
+	add_filter( 'wp_die_ajax_handler', $stop );
+	ob_start();
+	try {
+		do_action( 'wp_ajax_' . $action );
+	} catch ( RuntimeException $e ) {
+		unset( $e );
+	}
+	$answer = json_decode( ob_get_clean(), true );
+	remove_filter( 'wp_doing_ajax', '__return_true' );
+	remove_filter( 'wp_die_ajax_handler', $stop );
+	return $answer;
+}
+
+function as_shop_manager() {
+	$id = wp_insert_user( array( 'user_login' => 'manager' . wp_rand(), 'user_pass' => 'x', 'role' => 'shop_manager' ) );
+	wp_set_current_user( $id );
+}

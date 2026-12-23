@@ -77,24 +77,28 @@ class ORDELIST_Warranty_Store {
 		return (int) $wpdb->insert_id;
 	}
 
-	/** Оновлення партії; зміна дати переозброює notified (попередження підуть заново). */
-	public static function update_batch( $id, $expiry, $qty, $note ) {
+	/**
+	 * Оновлення партії; зміна дати переозброює notified (попередження підуть заново).
+	 * $was - the quantity the person was shown: only the difference is applied, so what orders
+	 * took meanwhile stays taken. null: $qty is final.
+	 */
+	public static function update_batch( $id, $expiry, $qty, $note, $was = null ) {
 		$row = self::get_batch( $id );
 		if ( ! $row ) {
 			return false;
 		}
 		$data = array(
 			'expiry' => (string) $expiry,
-			'qty'    => (int) $qty,
 			'note'   => (string) $note,
 		);
-		$fmt  = array( '%s', '%d', '%s' );
+		$fmt  = array( '%s', '%s' );
 		if ( (string) $row['expiry'] !== (string) $expiry ) {
 			$data['notified'] = 0;
 			$fmt[]            = '%d';
 		}
 		global $wpdb;
 		$wpdb->update( self::table_batches(), $data, array( 'id' => (int) $id ), $fmt, array( '%d' ) );
+		self::give_back( $id, (int) $qty - (int) ( null === $was ? $row['qty'] : $was ) );
 		return true;
 	}
 

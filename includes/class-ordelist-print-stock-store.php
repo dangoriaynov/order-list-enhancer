@@ -119,19 +119,38 @@ class ORDELIST_Print_Stock_Store {
 		);
 	}
 
-	/** Створює/оновлює наліпку для товару/варіації, встановлює абсолютний запас. */
-	public static function upsert_sticker( $ref_id, $name, $stock ) {
+	/**
+	 * Applies a person's correction of the stock: only the difference from the number they were
+	 * shown ($was), so what orders took meanwhile stays taken. $was = null: the number is final.
+	 *
+	 * @return array [ 'before' => int, 'after' => int ]
+	 */
+	public static function correct_stock( $id, $stock, $was = null ) {
+		$row  = self::get_consumable( $id );
+		$now  = $row ? (int) $row['stock'] : 0;
+		$diff = (int) $stock - ( null === $was ? $now : (int) $was );
+		if ( ! $row || 0 === $diff ) {
+			return array( 'before' => $now, 'after' => $now );
+		}
+		$res = self::apply_delta( (int) $id, $diff, 0, 'manual' );
+		self::rearm_if_above( (int) $id );
+		return $res;
+	}
+
+	/** Створює/оновлює наліпку для товару/варіації; $was - див. correct_stock(). */
+	public static function upsert_sticker( $ref_id, $name, $stock, $was = null ) {
 		global $wpdb;
 		$c   = self::table_consumable();
 		$row = self::get_sticker( $ref_id );
 		if ( $row ) {
 			$wpdb->update(
 				$c,
-				array( 'name' => $name, 'stock' => (int) $stock, 'updated_at' => self::now() ),
+				array( 'name' => $name, 'updated_at' => self::now() ),
 				array( 'id' => (int) $row['id'] ),
-				array( '%s', '%d', '%s' ),
+				array( '%s', '%s' ),
 				array( '%d' )
 			);
+			self::correct_stock( (int) $row['id'], $stock, $was );
 			return (int) $row['id'];
 		}
 		$wpdb->insert(
@@ -199,15 +218,16 @@ class ORDELIST_Print_Stock_Store {
 		return $id;
 	}
 
-	public static function update_sheet( $id, $name, $product_ids, $stock ) {
+	public static function update_sheet( $id, $name, $product_ids, $stock, $was = null ) {
 		global $wpdb;
 		$wpdb->update(
 			self::table_consumable(),
-			array( 'name' => $name, 'stock' => (int) $stock, 'updated_at' => self::now() ),
+			array( 'name' => $name, 'updated_at' => self::now() ),
 			array( 'id' => (int) $id, 'type' => 'instruction' ),
-			array( '%s', '%d', '%s' ),
+			array( '%s', '%s' ),
 			array( '%d', '%s' )
 		);
+		self::correct_stock( (int) $id, $stock, $was );
 		self::set_sheet_products( (int) $id, $product_ids );
 	}
 

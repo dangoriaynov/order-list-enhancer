@@ -24,24 +24,7 @@ function placed( array $lines, $minutes = 2, array $props = array() ) {
 }
 
 function press_order_again() {
-	$_REQUEST['nonce'] = wp_create_nonce( 'ordelist_dup_confirm' );
-	$stop              = function () {
-		return function () {
-			throw new RuntimeException( 'answered' );
-		};
-	};
-	add_filter( 'wp_doing_ajax', '__return_true' );
-	add_filter( 'wp_die_ajax_handler', $stop );
-	ob_start();
-	try {
-		do_action( 'wp_ajax_nopriv_ordelist_dup_confirm' );
-	} catch ( RuntimeException $e ) {
-		unset( $e );
-	}
-	$answer = json_decode( ob_get_clean(), true );
-	remove_filter( 'wp_doing_ajax', '__return_true' );
-	remove_filter( 'wp_die_ajax_handler', $stop );
-	same( true, $answer['success'], 'answer to the confirmation' );
+	same( true, ajax( 'nopriv_ordelist_dup_confirm', 'ordelist_dup_confirm' )['success'], 'answer to the confirmation' );
 }
 
 it( 'the same basket from the same phone is asked about, and goes through once confirmed', function () {
