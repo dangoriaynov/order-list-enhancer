@@ -4,7 +4,7 @@ Tags: woocommerce, orders, admin, duplicate orders, customers
 Requires at least: 6.2
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.80
+Stable tag: 1.0.81
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -83,6 +83,20 @@ No. It only reads orders in your admin and renders the UI locally.
 9. Print consumables: sticker and instruction-sheet stock, drawn down per order, with low-stock alerts.
 
 == Changelog ==
+
+= 1.0.81 =
+* Fixed: with a block theme, a returning customer saw a technical code instead of the repeat-order question at checkout and could not place the order.
+* Fixed: the order button comes back when a payment gateway stops the submit.
+* Fixed: the repeat-order check no longer misses an order when more than 30 others were placed around it.
+* Extras: an order whose payment is tried again is converted as well, and a converted add-on takes its share of the discount.
+* Purchase planning: a saved margin no longer carries over to the next product, and a late answer for the previous product no longer replaces the one on screen.
+* Phones: tidying a number no longer goes wrong with the area code 0359 or with no country code set, and a landline counts as one customer with and without the country code.
+* Stock and batches: a form opened long ago no longer undoes what orders have taken since, and two requests at the same moment count an order once.
+* Print consumables: the low-stock email is sent for instruction sheets too.
+* Orders list: totals above a thousand are shown and copied correctly, and total coloring reads currencies whose symbol contains a dot.
+* Duplicates with the legacy orders storage: checkout drafts are skipped and the shipping phone is used.
+* Settings: "Add rule" adds an empty row instead of a copy of the first one.
+* Deleting the plugin removes its tables and its daily check. Updating or deactivating keeps them.
 
 = 1.0.80 =
 * New settings for print consumables: turn off the "time to print" admin banner, the low-stock email, or both. Stock keeps being tracked either way. Both are on by default.
