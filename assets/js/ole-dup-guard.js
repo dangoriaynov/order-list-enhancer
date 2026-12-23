@@ -19,12 +19,14 @@
 
 	// (1) Block the same-second double-tap: disable the button as soon as the
 	// checkout form is submitted (capture phase, so it runs before WooCommerce's
-	// own handler). Re-enabled on checkout_error below.
+	// own handler). Re-enabled when the order does not go out.
 	document.addEventListener( 'submit', function ( e ) {
 		var form = e.target;
 		if ( ! form || ! form.classList || ! form.classList.contains( 'checkout' ) ) { return; }
 		var b = placeOrderBtn();
 		if ( b ) { b.setAttribute( 'disabled', 'disabled' ); b.classList.add( 'ole-dup-disabled' ); }
+		// A payment gateway may stop the submit to show its own error; then no checkout_error follows.
+		setTimeout( function () { if ( ! form.classList.contains( 'processing' ) ) { reenable(); } }, 0 );
 	}, true );
 
 	function reenable() {

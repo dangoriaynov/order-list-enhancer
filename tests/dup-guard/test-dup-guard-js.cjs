@@ -36,5 +36,26 @@ for ( const [ name, [ notices, left ] ] of Object.entries( cases ) ) {
 }
 ck( questionAfter( [ { is: '.is-error', text: 'Телефон' } ] ).asked === null, 'another error asks nothing' );
 
+// The button is locked only while an order is on its way: WooCommerce marks the form "processing" when it sends one.
+function lockedAfterSubmit( sent ) {
+	let submit = null, later = null, locked = false;
+	const button = { setAttribute() { locked = true; }, removeAttribute() { locked = false; }, classList: { add() {}, remove() {} } };
+	const form = { classList: { contains: ( c ) => 'checkout' === c || ( sent && 'processing' === c ) } };
+	global.window = { ORDELIST_DUP: { i18n: {} }, jQuery: () => ( { on() {} } ) };
+	global.document = { body: {}, addEventListener: ( e, f ) => { submit = f; }, getElementById: () => button };
+	const wait = global.setTimeout;
+	global.setTimeout = ( f ) => { later = f; };
+	const mod = require.resolve( '../../assets/js/ole-dup-guard.js' );
+	delete require.cache[ mod ];
+	require( mod );
+	submit( { target: form } );
+	const atOnce = locked;
+	if ( later ) { later(); }
+	global.setTimeout = wait;
+	return [ atOnce, locked ].join();
+}
+ck( lockedAfterSubmit( true ) === 'true,true', 'an order on its way keeps the button locked' );
+ck( lockedAfterSubmit( false ) === 'true,false', 'a submit stopped by the payment gateway gives the button back' );
+
 console.log( fails ? '\n' + fails + ' FAILED' : '\nALL PASS' );
 process.exit( fails ? 1 : 0 );
