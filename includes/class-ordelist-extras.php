@@ -17,7 +17,7 @@ class ORDELIST_Extras {
 		add_action( 'woocommerce_after_order_itemmeta', array( __CLASS__, 'render_item_provenance' ), 10, 2 );
 		add_filter( 'woocommerce_hidden_order_itemmeta', array( __CLASS__, 'hidden_itemmeta' ) );
 		add_filter( 'woocommerce_order_actions', array( __CLASS__, 'order_actions' ) );
-		add_action( 'woocommerce_order_action_ordelist_convert_extras', array( __CLASS__, 'run_order_action' ) );
+		add_action( 'woocommerce_order_action_ordelist_convert_extras', array( __CLASS__, 'on_order_processed' ) );
 	}
 
 	public static function on_order_processed( $order ) {
@@ -33,23 +33,11 @@ class ORDELIST_Extras {
 		return $actions;
 	}
 
-	/** Обробник ручної дії: конвертує навіть якщо прапорець замовлення вже стоїть. */
-	public static function run_order_action( $order ) {
-		$order = ( $order instanceof WC_Order ) ? $order : wc_get_order( $order );
-		if ( $order ) {
-			self::convert( $order, true );
-		}
-	}
-
 	/**
-	 * Головна конвертація. Повертає к-сть перетворених екстр. Ідемпотентна.
-	 * $force ігнорує прапорець замовлення (для ручної дії); рядкові позначки все одно
-	 * не дають конвертувати те саме двічі.
+	 * Головна конвертація. Повертає к-сть перетворених екстр. Ідемпотентна за позначками рядків,
+	 * не замовлення: при повторній спробі оплати WooCommerce складає рядки того самого замовлення наново.
 	 */
-	public static function convert( WC_Order $order, $force = false ) {
-		if ( ! $force && $order->get_meta( '_ordelist_extras_converted' ) ) {
-			return 0;
-		}
+	public static function convert( WC_Order $order ) {
 		$opts = ORDELIST_Settings::get();
 		if ( ! ORDELIST_Settings::is_yes( $opts, 'extras_enabled' ) ) {
 			return 0;
@@ -72,7 +60,6 @@ class ORDELIST_Extras {
 
 		if ( $count > 0 ) {
 			$order->add_order_note( __( 'OLE - extras converted to product lines:', 'ordelist' ) . "\n" . implode( "\n", $notes ) );
-			$order->update_meta_data( '_ordelist_extras_converted', 1 );
 			$order->save();
 		}
 		return $count;
