@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Виявлення замовлень одного клієнта (union-find) + деталі груп для модалки.
+ * Виявлення замовлень одного клієнта + деталі груп для модалки.
  */
 class ORDELIST_Duplicates {
 
@@ -40,105 +40,91 @@ class ORDELIST_Duplicates {
 
 	private static function scan( $opts, $win ) {
 		$orders = self::fetch( $opts );
-		$map    = self::group( $orders );
-
-		// Събиране на членовете на всяка група (id, ts, статус, име).
-		$members = array();
-		foreach ( $map as $id => $info ) {
-			$g = (int) $info['g'];
-			$o = isset( $orders[ $id ] ) ? $orders[ $id ] : array();
-			if ( ! isset( $members[ $g ] ) ) {
-				$members[ $g ] = array(
-					'reason' => (string) $info['r'],
-					'n'      => (int) $info['n'],
-					'list'   => array(),
-				);
-			}
-			$members[ $g ]['list'][] = array(
-				'id'     => (int) $id,
-				'ts'     => isset( $o['ts'] ) ? (int) $o['ts'] : 0,
-				'status' => isset( $o['status'] ) ? (string) $o['status'] : '',
-				'name'   => isset( $o['name'] ) ? (string) $o['name'] : '',
-			);
-		}
-
+		$labels = array(
+			'p' => __( 'phone', 'ordelist' ),
+			'n' => __( 'name', 'ordelist' ),
+			'c' => __( 'phone + name', 'ordelist' ),
+		);
+		$map    = array();
 		$groups = array();
-		foreach ( $members as $g => $m ) {
-			$list  = $m['list'];
-			$tsAll = array();
-			$proc  = 0;
-			$name  = '';
-			$maxts = -1;
-			foreach ( $list as $it ) {
-				if ( $it['ts'] ) {
-					$tsAll[] = $it['ts'];
-				}
-				if ( 'processing' === $it['status'] ) {
-					++$proc;
-				}
-				if ( $it['ts'] >= $maxts ) {
-					$maxts = $it['ts'];
-					$name  = $it['name'];
+		foreach ( self::group( $orders ) as $i => $members ) {
+			$g            = $i + 1;
+			$reason       = $labels[ reset( $members )['key'][0] ];
+			$dups         = self::duplicates( $members, $win );
+			$groups[ $g ] = self::summary( $members, $reason, (bool) $dups );
+			foreach ( array_keys( $members ) as $id ) {
+				$map[ $id ] = array(
+					'g' => $g,
+					'n' => count( $members ),
+					'r' => $reason,
+				);
+				if ( isset( $dups[ $id ] ) ) {
+					$map[ $id ]['dup'] = 1;
 				}
 			}
-			sort( $tsAll );
-			$first = ! empty( $tsAll ) ? $tsAll[0] : 0;
-			$last  = ! empty( $tsAll ) ? end( $tsAll ) : 0;
-			$count = $m['n'];
-
-			// Флаг „дубликат" - за всяка поръчка поотделно: има ли ДРУГА поръчка
-			// на същия клиент в рамките на прозореца (или 2+ в обработка).
-			$any_dup = false;
-			foreach ( $list as $it ) {
-				$is_dup = ( 'processing' === $it['status'] && $proc >= 2 );
-				if ( ! $is_dup && $it['ts'] ) {
-					foreach ( $list as $other ) {
-						if ( $other['id'] === $it['id'] || ! $other['ts'] ) {
-							continue;
-						}
-						if ( abs( $it['ts'] - $other['ts'] ) <= $win ) {
-							$is_dup = true;
-							break;
-						}
-					}
-				}
-				if ( $is_dup ) {
-					$map[ (string) $it['id'] ]['dup'] = 1;
-					$any_dup                            = true;
-				}
-			}
-
-			$freq = '';
-			if ( $first && $last > $first && $count >= 2 ) {
-				$interval = (int) round( ( $last - $first ) / DAY_IN_SECONDS / ( $count - 1 ) );
-				if ( $interval < 1 ) {
-					$interval = 1;
-				}
-				/* translators: %d: average number of days between orders. */
-				$freq = sprintf( __( 'once every %d days', 'ordelist' ), $interval );
-			} elseif ( $first && $last <= $first ) {
-				$freq = __( 'same day', 'ordelist' );
-			}
-
-			$ids = array();
-			foreach ( $list as $it ) {
-				$ids[] = $it['id'];
-			}
-
-			$groups[ $g ] = array(
-				'name'   => '' !== $name ? $name : __( 'Customer', 'ordelist' ),
-				'n'      => $count,
-				'reason' => $m['reason'],
-				'first'  => $first ? wp_date( 'd.m.Y', $first ) : '',
-				'freq'   => $freq,
-				'dup'    => $any_dup,
-				'ids'    => $ids,
-			);
 		}
-
 		return array(
 			'map'    => $map,
 			'groups' => $groups,
+		);
+	}
+
+	/**
+	 * Флаг „дубликат" - за всяка поръчка поотделно: има ли ДРУГА поръчка на същия клиент
+	 * в рамките на прозореца (или 2+ в обработка).
+	 *
+	 * @return array [ id => true ]
+	 */
+	private static function duplicates( array $members, $win ) {
+		$in_work = array_keys( array_column( $members, 'status' ), 'processing', true );
+		$dups    = array();
+		foreach ( $members as $id => $o ) {
+			if ( 'processing' === $o['status'] && count( $in_work ) >= 2 ) {
+				$dups[ $id ] = true;
+				continue;
+			}
+			foreach ( $members as $other_id => $other ) {
+				if ( $other_id !== $id && $o['ts'] && $other['ts'] && abs( $o['ts'] - $other['ts'] ) <= $win ) {
+					$dups[ $id ] = true;
+					break;
+				}
+			}
+		}
+		return $dups;
+	}
+
+	/** Данни за клиента: последно име, първа поръчка, колко често купува. */
+	private static function summary( array $members, $reason, $any_dup ) {
+		$count  = count( $members );
+		$name   = '';
+		$newest = -1;
+		foreach ( $members as $o ) {
+			if ( $o['ts'] >= $newest ) {
+				$newest = $o['ts'];
+				$name   = $o['name'];
+			}
+		}
+		$dates = array_filter( array_column( $members, 'ts' ) );
+		$first = $dates ? min( $dates ) : 0;
+		$last  = $dates ? max( $dates ) : 0;
+
+		$freq = '';
+		if ( $last > $first ) {
+			$interval = max( 1, (int) round( ( $last - $first ) / DAY_IN_SECONDS / ( $count - 1 ) ) );
+			/* translators: %d: average number of days between orders. */
+			$freq = sprintf( __( 'once every %d days', 'ordelist' ), $interval );
+		} elseif ( $first ) {
+			$freq = __( 'same day', 'ordelist' );
+		}
+
+		return array(
+			'name'   => '' !== $name ? $name : __( 'Customer', 'ordelist' ),
+			'n'      => $count,
+			'reason' => $reason,
+			'first'  => $first ? wp_date( 'd.m.Y', $first ) : '',
+			'freq'   => $freq,
+			'dup'    => $any_dup,
+			'ids'    => array_keys( $members ),
 		);
 	}
 
@@ -149,37 +135,27 @@ class ORDELIST_Duplicates {
 		return trim( preg_replace( '/\s+/u', ' ', $s ) );
 	}
 
-	private static function keys( $r, $opts ) {
-		$mode = isset( $opts['match_mode'] ) ? $opts['match_mode'] : 'phone';
+	private static function name_of( $r ) {
+		$name = trim( ( $r['b_first'] ?? '' ) . ' ' . ( $r['b_last'] ?? '' ) );
+		return '' !== $name ? $name : trim( ( $r['s_first'] ?? '' ) . ' ' . ( $r['s_last'] ?? '' ) );
+	}
 
+	/** По какво поръчката се свързва с други: видът (p, n, c) и стойността; '' = няма по какво. */
+	private static function key( $r, $mode ) {
 		$raw    = ! empty( $r['b_phone'] ) ? $r['b_phone'] : ( $r['s_phone'] ?? '' );
 		$digits = preg_replace( '/\D+/', '', (string) $raw );
 		$phone  = strlen( $digits ) >= 9 ? substr( $digits, -9 ) : '';
-
-		$name = trim( ( $r['b_first'] ?? '' ) . ' ' . ( $r['b_last'] ?? '' ) );
-		if ( '' === $name ) {
-			$name = trim( ( $r['s_first'] ?? '' ) . ' ' . ( $r['s_last'] ?? '' ) );
+		$name   = self::norm( self::name_of( $r ) );
+		if ( mb_strlen( $name ) < 4 ) {
+			$name = '';
 		}
-		$nn = self::norm( $name );
-		if ( mb_strlen( $nn ) < 4 ) {
-			$nn = '';
-		}
-
-		$keys = array();
 		if ( 'phone' === $mode ) {
-			if ( '' !== $phone ) {
-				$keys[] = 'p:' . $phone;
-			}
-		} elseif ( 'names' === $mode ) {
-			if ( '' !== $nn ) {
-				$keys[] = 'n:' . $nn;
-			}
-		} else { // name_phone - изисква И телефон, И име (AND).
-			if ( '' !== $phone && '' !== $nn ) {
-				$keys[] = 'c:' . $phone . '|' . $nn;
-			}
+			return '' !== $phone ? 'p:' . $phone : '';
 		}
-		return $keys;
+		if ( 'names' === $mode ) {
+			return '' !== $name ? 'n:' . $name : '';
+		}
+		return ( '' !== $phone && '' !== $name ) ? 'c:' . $phone . '|' . $name : ''; // name_phone - изисква И телефон, И име
 	}
 
 	private static function hpos() {
@@ -246,116 +222,39 @@ class ORDELIST_Duplicates {
 			if ( ! $id ) {
 				continue;
 			}
-			$keys = self::keys( $r, $opts );
-			if ( empty( $keys ) ) {
+			$key = self::key( $r, $opts['match_mode'] ?? 'phone' );
+			if ( '' === $key ) {
 				continue;
 			}
-			$name = trim( ( $r['b_first'] ?? '' ) . ' ' . ( $r['b_last'] ?? '' ) );
-			if ( '' === $name ) {
-				$name = trim( ( $r['s_first'] ?? '' ) . ' ' . ( $r['s_last'] ?? '' ) );
-			}
-			$ts     = ! empty( $r['date_created_gmt'] ) ? (int) strtotime( $r['date_created_gmt'] . ' UTC' ) : 0;
-			$status = isset( $r['status'] ) ? preg_replace( '/^wc-/', '', (string) $r['status'] ) : '';
-
 			$orders[ $id ] = array(
-				'keys'   => $keys,
-				'name'   => $name,
-				'ts'     => $ts,
-				'status' => $status,
+				'key'    => $key,
+				'name'   => self::name_of( $r ),
+				'ts'     => ! empty( $r['date_created_gmt'] ) ? (int) strtotime( $r['date_created_gmt'] . ' UTC' ) : 0,
+				'status' => preg_replace( '/^wc-/', '', (string) ( $r['status'] ?? '' ) ),
 			);
 		}
 		return $orders;
 	}
 
+	/** Поръчките по клиенти, само с две и повече; клиентът с най-новата поръчка е пръв. */
 	private static function group( $orders ) {
-		if ( empty( $orders ) ) {
-			return array();
-		}
-		$buckets = array();
-		foreach ( $orders as $id => $o ) {
-			foreach ( $o['keys'] as $k ) {
-				$buckets[ $k ][] = $id;
-			}
-		}
-		$parent = array();
-		foreach ( $orders as $id => $o ) {
-			$parent[ $id ] = $id;
-		}
-		$find = function ( $x ) use ( &$parent ) {
-			while ( $parent[ $x ] !== $x ) {
-				$parent[ $x ] = $parent[ $parent[ $x ] ];
-				$x            = $parent[ $x ];
-			}
-			return $x;
-		};
-		foreach ( $buckets as $ids ) {
-			$n = count( $ids );
-			if ( $n < 2 ) {
-				continue;
-			}
-			$ra = $find( $ids[0] );
-			for ( $i = 1; $i < $n; $i++ ) {
-				$rb = $find( $ids[ $i ] );
-				if ( $ra !== $rb ) {
-					$parent[ $rb ] = $ra;
-				}
-			}
-		}
-		$comp = array();
-		foreach ( $orders as $id => $o ) {
-			$comp[ $find( $id ) ][] = $id;
-		}
 		$groups = array();
-		foreach ( $comp as $ids ) {
-			if ( count( $ids ) >= 2 ) {
-				$groups[] = $ids;
+		foreach ( $orders as $id => $o ) {
+			$groups[ $o['key'] ][ $id ] = $o;
+		}
+		$groups = array_filter(
+			$groups,
+			function ( $members ) {
+				return count( $members ) >= 2;
 			}
-		}
-		if ( empty( $groups ) ) {
-			return array();
-		}
+		);
 		usort(
 			$groups,
 			function ( $a, $b ) {
-				return max( $b ) <=> max( $a );
+				return max( array_keys( $b ) ) <=> max( array_keys( $a ) );
 			}
 		);
-
-		$labels = array(
-			'p' => __( 'phone', 'ordelist' ),
-			'e' => __( 'e-mail', 'ordelist' ),
-			'n' => __( 'name', 'ordelist' ),
-			'a' => __( 'address', 'ordelist' ),
-			'c' => __( 'phone + name', 'ordelist' ),
-		);
-
-		$map  = array();
-		$gnum = 0;
-		foreach ( $groups as $ids ) {
-			++$gnum;
-			$count = count( $ids );
-			$kv    = array();
-			foreach ( $ids as $id ) {
-				foreach ( $orders[ $id ]['keys'] as $k ) {
-					$kv[ $k ][] = $id;
-				}
-			}
-			$reasons = array();
-			foreach ( $kv as $k => $members ) {
-				if ( count( array_unique( $members ) ) >= 2 ) {
-					$reasons[ $labels[ $k[0] ] ] = true;
-				}
-			}
-			$reason = implode( ', ', array_keys( $reasons ) );
-			foreach ( $ids as $id ) {
-				$map[ (string) $id ] = array(
-					'g' => $gnum,
-					'n' => $count,
-					'r' => $reason,
-				);
-			}
-		}
-		return $map;
+		return $groups;
 	}
 
 	private static function order_edit_url( $id, $hpos ) {
