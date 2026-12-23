@@ -147,7 +147,6 @@ class ORDELIST_Plugin {
 		$total_color = ORDELIST_Settings::is_yes( $opts, 'total_color_enabled' );
 
 		$data['context']             = $context;
-		$data['decimalSep']          = $opts['total_decimal_sep'];
 		$data['phone']               = array(
 			'on' => ORDELIST_Settings::is_yes( $opts, 'normalize_phone' ),
 			'cc' => $opts['phone_cc'],

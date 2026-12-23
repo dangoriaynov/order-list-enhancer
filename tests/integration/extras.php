@@ -178,7 +178,7 @@ it( 'a combo is split by catalogue prices, with its stock and cost', function ()
 	same( array( 5.68, 0.05, 5.73 ), array( (float) $base_line->get_meta( '_wc_cog_item_total_cost' ), (float) $part_line->get_meta( '_wc_cog_item_total_cost' ), (float) $order->get_meta( '_wc_cog_order_total_cost' ) ), 'cost of base, part, order' );
 	same( 'Combo', $part_line->get_meta( '_ordelist_addon_origin' )['label'], 'where the part came from' );
 
-	same( 0, ORDELIST_Extras::convert( $order, true ), 'conversions on a repeated run' );
+	same( 0, ORDELIST_Extras::convert( $order ), 'conversions on a repeated run' );
 	same( 2, count( lines( $order ) ), 'lines after a repeated run' );
 
 	move( move( $order, 'processing' ), 'cancelled' );
@@ -204,11 +204,9 @@ it( 'a combo whose part is gone is left alone', function () {
 it( 'the order action splits an order placed before the mapping', function () {
 	$combo = product( 'Combo', 10 );
 	$part  = product( 'Part', 2 );
-	$order = order( array( array( $combo ) ) );
-	$order->update_meta_data( '_ordelist_extras_converted', 1 );
-	$order->save();
+	$order = place( order( array( array( $combo ) ) ) );
+	same( 1, count( lines( $order ) ), 'lines at checkout' );
 	map_combo( $combo, product( 'Base', 7 ), $part->get_id() );
-	same( 1, count( lines( place( $order ) ) ), 'lines at checkout' );
 	do_action( 'woocommerce_order_action_ordelist_convert_extras', wc_get_order( $order->get_id() ) );
 	same( 2, count( lines( $order ) ), 'lines after the action' );
 } );
@@ -223,4 +221,23 @@ it( 'stickers and batches are taken for the products an order was split into', f
 	place( order( array( array( $combo ) ) ) );
 	same( 97, (int) ORDELIST_Print_Stock_Store::get_consumable( $sticker )['stock'], 'stickers' );
 	same( 97, (int) ORDELIST_Warranty_Store::get_batch( $batch )['qty'], 'batch' );
+} );
+
+it( 'an order whose payment is tried again is split again', function () {
+	$combo = product( 'Combo', 10 );
+	$base  = product( 'Base', 7 );
+	$part  = product( 'Part', 2 );
+	map_combo( $combo, $base, $part->get_id() );
+	WC()->cart->add_to_cart( $combo->get_id() );
+	WC()->cart->calculate_totals();
+	$checkout = function () {
+		$id = WC()->checkout()->create_order( array( 'payment_method' => 'cod', 'billing_phone' => '0888123456' ) );
+		WC()->session->set( 'order_awaiting_payment', $id );
+		return place( wc_get_order( $id ) );
+	};
+	$first = $checkout();
+	$again = $checkout(); // WooCommerce puts the lines of the basket back into the same order
+	same( $first->get_id(), $again->get_id(), 'order' );
+	same( array( $base->get_id(), $part->get_id() ), array_column( lines( $again ), 0 ), 'products' );
+	same( '10.00', $again->get_total(), 'order total' );
 } );

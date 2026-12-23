@@ -125,6 +125,11 @@
 		return 'variation' !== target.type || variationId === target.id;
 	};
 
+	// Чи ведуться партії цілі; без них залишок береться зі складу WooCommerce.
+	C.tracked = function ( batches, target ) {
+		return batches.some( function ( b ) { return C.ofTarget( target, b.variation_id ); } );
+	};
+
 	// Партії цілі у вибраних одиницях; без ваги - пропускаються. weights: {variation_id: kg|null}.
 	C.unitBatches = function ( batches, target, unit, weights ) {
 		var out = [];
@@ -176,7 +181,7 @@
 		var batches = C.unitBatches( data.batches, target, unit, weights );
 		var good    = batches.filter( function ( b ) { return ! b.expired; } );
 		var total   = function ( list ) { return list.reduce( function ( sum, b ) { return sum + Math.max( 0, b.qty ); }, 0 ); };
-		var tracked = data.batches.some( function ( b ) { return C.ofTarget( target, b.variation_id ); } );
+		var tracked = C.tracked( data.batches, target );
 		var shop    = tracked ? null : C.shopStock( data.variations, target, unit );
 		var need    = C.forecast( C.rangeSum( refSeries, C.mmddOf( todayYMD ), '12-31' ), coefficient, marginPct );
 		good.sort( function ( a, b ) { return a.expiry < b.expiry ? -1 : ( a.expiry > b.expiry ? 1 : 0 ); } );
