@@ -73,7 +73,7 @@ it( 'a basket nobody ordered is not an order', function () {
 
 it( 'the shipping phone stands in when there is no billing phone', function () {
 	$one = customer_order( '0888123456', 'A B', 40 );
-	$two = order( array(), array( 'shipping_phone' => '+359888123456', 'status' => 'completed' ) )->get_id();
+	$two = order( array(), array( 'billing_phone' => '', 'shipping_phone' => '+359888123456', 'status' => 'completed' ) )->get_id();
 	customer_order( '', 'C D', 20 );
 	$ids = array_keys( duplicates()['map'] );
 	sort( $ids );
