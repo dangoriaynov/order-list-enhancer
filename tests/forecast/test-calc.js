@@ -138,5 +138,11 @@ check( C.usableStock( [ { qty: 100, expiry: '2026-09-01' } ], dTo ) === 30, 'usa
 check( C.usableStock( [ { qty: 100, expiry: '2026-09-01' }, { qty: 100, expiry: '2099-12-31' } ], dTo ) === 100, 'usable: later batch covers the remaining demand' );
 check( C.usableStock( [ { qty: 10, expiry: '2026-09-01' }, { qty: 15, expiry: '2026-09-01' } ], dTo ) === 25, 'usable: same-expiry batches share the early demand' );
 
+// ---- marginFor: резерв після зміни товару чи року ----
+check( C.marginFor( { coef: 1, margin: 50 }, '20', false, 20 ) === 50, 'margin: the one saved for the target wins' );
+check( C.marginFor( { coef: 1, margin: 0 }, '20', false, 20 ) === 0, 'margin: a saved zero counts' );
+check( C.marginFor( undefined, '50', true, 20 ) === 20, 'margin: the one saved for another product does not carry over' );
+check( C.marginFor( undefined, '35', false, 20 ) === '35', 'margin: a hand-typed one stays' );
+
 console.log( fails ? '\n' + fails + ' FAILED' : '\nALL PASS' );
 process.exit( fails ? 1 : 0 );
