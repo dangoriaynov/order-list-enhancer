@@ -196,6 +196,9 @@ class ORDELIST_Print_Stock {
 	}
 
 	private static function send_low_email( $crossed ) {
+		if ( ! ORDELIST_Settings::is_yes( ORDELIST_Settings::get(), 'print_stock_email_enabled' ) ) {
+			return;
+		}
 		$to      = get_option( 'admin_email' );
 		$subject = __( 'OLE - time to print more consumables', 'ordelist' );
 		$lines   = array( __( 'These items dropped to their low threshold:', 'ordelist' ), '' );
@@ -294,7 +297,10 @@ class ORDELIST_Print_Stock {
 		if ( $screen && false !== strpos( (string) $screen->id, ORDELIST_Print_Stock_Admin::SLUG ) ) {
 			return;
 		}
-		$o     = ORDELIST_Settings::get();
+		$o = ORDELIST_Settings::get();
+		if ( ! ORDELIST_Settings::is_yes( $o, 'print_stock_banner_enabled' ) ) {
+			return;
+		}
 		$count = ORDELIST_Print_Stock_Store::low_count(
 			(int) $o['print_stock_threshold_sticker'],
 			(int) $o['print_stock_threshold_instruction']

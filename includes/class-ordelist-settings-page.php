@@ -652,6 +652,14 @@ class ORDELIST_Settings_Page {
 				<p class="description"><?php esc_html_e( 'Warn when an instruction sheet stock drops to this or below. Allowed range 0-100000, default 5; empty or out-of-range values are clamped when saving.', 'ordelist' ); ?></p></td>
 			</tr>
 			<tr>
+				<th scope="row"><?php esc_html_e( 'Low-stock banner', 'ordelist' ); ?></th>
+				<td><?php echo wp_kses( self::switch_html( 'print_stock_banner_enabled', ORDELIST_Settings::is_yes( $o, 'print_stock_banner_enabled' ), __( 'Show the "time to print" banner in the admin while anything is low.', 'ordelist' ) ), self::KSES_SWITCH ); ?> <?php esc_html_e( 'Show the "time to print" banner in the admin while anything is low.', 'ordelist' ); ?></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Low-stock email', 'ordelist' ); ?></th>
+				<td><?php echo wp_kses( self::switch_html( 'print_stock_email_enabled', ORDELIST_Settings::is_yes( $o, 'print_stock_email_enabled' ), __( 'Email the site administrator when an item drops to its low threshold.', 'ordelist' ) ), self::KSES_SWITCH ); ?> <?php esc_html_e( 'Email the site administrator when an item drops to its low threshold.', 'ordelist' ); ?></td>
+			</tr>
+			<tr>
 				<th scope="row"><?php esc_html_e( 'Stock page', 'ordelist' ); ?></th>
 				<td><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ordelist-print-stock' ) ); ?>"><?php esc_html_e( 'Open consumables stock', 'ordelist' ); ?></a></td>
 			</tr>
@@ -866,6 +874,8 @@ class ORDELIST_Settings_Page {
 			'print_stock_enabled'               => $bool( 'print_stock_enabled' ),
 			'print_stock_threshold_sticker'     => $int( 'print_stock_threshold_sticker', 0, 100000, 20 ),
 			'print_stock_threshold_instruction' => $int( 'print_stock_threshold_instruction', 0, 100000, 5 ),
+			'print_stock_banner_enabled'        => $bool( 'print_stock_banner_enabled' ),
+			'print_stock_email_enabled'         => $bool( 'print_stock_email_enabled' ),
 			'warranty_enabled'                  => $bool( 'warranty_enabled' ),
 			'warranty_days'                     => $int( 'warranty_days', 1, 365, 30 ),
 			'forecast_enabled'                  => $bool( 'forecast_enabled' ),
