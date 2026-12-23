@@ -7,5 +7,34 @@ ck( stripMarker( 'Some other checkout error' ) === null, 'non-dup notice -> null
 ck( stripMarker( '' ) === null, 'empty -> null' );
 ck( stripMarker( '  OLEDUP|x' ) === 'x', 'tolerates leading whitespace' );
 
+// The question must replace the server's marked notice, whichever markup the theme gives checkout errors.
+function questionAfter( notices ) {
+	let onError = null, card = null;
+	const element = () => ( { set innerHTML( v ) {}, parts: {}, addEventListener() {}, querySelector( q ) { return this.parts[ q ] || ( this.parts[ q ] = element() ); } } );
+	const wrap = ( n ) => ( { text: () => n.text, hide: () => { n.hidden = true; } } );
+	const $ = ( x ) => {
+		if ( 'string' !== typeof x ) { return x.text ? wrap( x ) : { on: ( e, f ) => { onError = f; } }; }
+		const wanted = x.split( ',' ).map( ( q ) => q.trim() );
+		return { each: ( f ) => notices.filter( ( n ) => wanted.includes( n.is ) ).forEach( ( n ) => f.call( n ) ) };
+	};
+	global.window = { ORDELIST_DUP: { i18n: { cancel: 'Не', confirm: 'Да' } }, jQuery: $ };
+	global.document = { body: { appendChild: ( el ) => { card = el; } }, addEventListener() {}, getElementById: () => null, createElement: element };
+	const mod = require.resolve( '../../assets/js/ole-dup-guard.js' );
+	delete require.cache[ mod ];
+	require( mod );
+	onError();
+	return { asked: card && card.parts[ '.ole-dup-text' ].textContent, left: notices.filter( ( n ) => ! n.hidden ).map( ( n ) => n.text.trim() ) };
+}
+const cases = {
+	'classic theme': [ [ { is: '.woocommerce-error li', text: 'OLEDUP|Сигурни ли сте?' } ], [] ],
+	'block theme, the only error': [ [ { is: '.is-error', text: '\n\tOLEDUP|Сигурни ли сте?' } ], [] ],
+	'block theme, one of two errors': [ [ { is: '.is-error', text: 'Проблеми: Телефон OLEDUP|Сигурни ли сте?' }, { is: '.is-error li', text: 'Телефон' }, { is: '.is-error li', text: 'OLEDUP|Сигурни ли сте?' } ], [ 'Проблеми: Телефон OLEDUP|Сигурни ли сте?', 'Телефон' ] ],
+};
+for ( const [ name, [ notices, left ] ] of Object.entries( cases ) ) {
+	const got = questionAfter( notices );
+	ck( got.asked === 'Сигурни ли сте?' && JSON.stringify( got.left ) === JSON.stringify( left ), name + ': the question is asked, other errors stay' );
+}
+ck( questionAfter( [ { is: '.is-error', text: 'Телефон' } ] ).asked === null, 'another error asks nothing' );
+
 console.log( fails ? '\n' + fails + ' FAILED' : '\nALL PASS' );
 process.exit( fails ? 1 : 0 );
