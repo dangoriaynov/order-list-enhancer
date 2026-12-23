@@ -621,17 +621,17 @@ git commit -m "i18n: Bulgarian for delivery-date notice"
 
 ```bash
 TS=$(date +%Y%m%d-%H%M%S)
-H="root@31.131.26.210"; PLUG="/home/dobavki/public_html/wp-content/plugins/order-list-enhancer"
-ssh -p 6676 $H "cp -a $PLUG /home/dobavki/ole-deploy-backup-$TS"
-rsync -az --no-perms --no-owner --no-group --exclude='.git*' --exclude='.wordpress-org' -e "ssh -p 6676" ./ $H:$PLUG/
-ssh -p 6676 $H "PHP=/opt/alt/php-fpm83/usr/bin/php; WP=\"\$PHP /usr/local/bin/wp --allow-root\"; cd /home/dobavki/public_html; \$WP eval 'opcache_reset();'; \$WP cache flush; \$WP transient delete --all; rm -rf wp-content/cache/asset-cleanup/* wp-content/cache/wp-rocket/*; grep -c OLE_DELIVERY wp-content/plugins/order-list-enhancer/includes/class-ole-delivery-notice.php"
+H="shop"; PLUG="$SITE/wp-content/plugins/order-list-enhancer"
+ssh $H "cp -a $PLUG $BACKUPS/ole-deploy-backup-$TS"
+rsync -az --no-perms --no-owner --no-group --exclude='.git*' --exclude='.wordpress-org' -e ssh ./ $H:$PLUG/
+ssh $H "PHP=/opt/alt/php-fpm83/usr/bin/php; WP=\"\$PHP /usr/local/bin/wp --allow-root\"; cd $SITE; \$WP eval 'opcache_reset();'; \$WP cache flush; \$WP transient delete --all; rm -rf wp-content/cache/asset-cleanup/* wp-content/cache/wp-rocket/*; grep -c OLE_DELIVERY wp-content/plugins/order-list-enhancer/includes/class-ole-delivery-notice.php"
 ```
 Expected: rsync completes; final `grep -c` prints `1` (live file updated).
 
 - [ ] **Step 6: Server payload smoke**
 
 ```bash
-ssh -p 6676 root@31.131.26.210 "PHP=/opt/alt/php-fpm83/usr/bin/php; WP=\"\$PHP /usr/local/bin/wp --allow-root\"; cd /home/dobavki/public_html; \$WP eval 'var_export( OLE_Delivery_Notice::payload() );'"
+ssh shop "PHP=/opt/alt/php-fpm83/usr/bin/php; WP=\"\$PHP /usr/local/bin/wp --allow-root\"; cd $SITE; \$WP eval 'var_export( OLE_Delivery_Notice::payload() );'"
 ```
 Expected: an array with non-empty `title`/`body`; `vacation` is `NULL` until the banner is enabled with a future date.
 

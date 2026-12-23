@@ -18,7 +18,7 @@
 - Live JS rules MUST match the PHP validator exactly (parity tested).
 - Admin flag computed LIVE from the billing phone (no stored meta, no migration).
 - HPOS-safe; do not modify the existing `OLE_Phone` display normalizer.
-- Server: SSH `ssh -p 6676 root@31.131.26.210`, root `/home/dobavki/public_html`, `PHP=/opt/alt/php-fpm83/usr/bin/php; WP="$PHP /usr/local/bin/wp --allow-root"`. The live site has a **persistent object cache** — after any `update_option`, call `wp_cache_flush()` and verify with a fresh read.
+- Server: SSH `ssh shop`, root `$SITE`, `PHP=/opt/alt/php-fpm83/usr/bin/php; WP="$PHP /usr/local/bin/wp --allow-root"`. The live site has a **persistent object cache** — after any `update_option`, call `wp_cache_flush()` and verify with a fresh read.
 - Spec: `docs/superpowers/specs/2026-06-21-checkout-phone-validation-design.md`.
 
 ---
@@ -518,7 +518,7 @@ Add to the class:
 Run (server): load the validator + checkout class and assert `check_value` + mode behavior:
 
 ```bash
-ssh -p 6676 root@31.131.26.210 'PHP=/opt/alt/php-fpm83/usr/bin/php; cd /home/dobavki/public_html && $PHP /usr/local/bin/wp --allow-root eval "
+ssh shop 'PHP=/opt/alt/php-fpm83/usr/bin/php; cd $SITE && $PHP /usr/local/bin/wp --allow-root eval "
 require \"/tmp/ole-p5/includes/class-ole-phone-validator.php\";
 require \"/tmp/ole-p5/includes/class-ole-phone-checkout.php\";
 \$bak=get_option(\"ole_settings\"); register_shutdown_function(function() use(\$bak){update_option(\"ole_settings\",\$bak);});
@@ -741,10 +741,10 @@ In `order-list-enhancer.php`, change `Version:` header and `OLE_VERSION` from `1
 - [ ] **Step 4: Deploy + lint + run all tests**
 
 ```bash
-rsync -az --no-perms --no-owner --no-group --exclude='.git*' --exclude='.wordpress-org' --exclude='.superpowers' --exclude='docs' --exclude='tests' -e "ssh -p 6676" \
-  ./ root@31.131.26.210:/home/dobavki/public_html/wp-content/plugins/order-list-enhancer/
+rsync -az --no-perms --no-owner --no-group --exclude='.git*' --exclude='.wordpress-org' --exclude='.superpowers' --exclude='docs' --exclude='tests' -e ssh \
+  ./ shop:$SITE/wp-content/plugins/order-list-enhancer/
 # stage tests in /tmp and run validator unit (php) + check classes load + gate off
-ssh -p 6676 root@31.131.26.210 'PHP=/opt/alt/php-fpm83/usr/bin/php; WP="$PHP /usr/local/bin/wp --allow-root"; P=/home/dobavki/public_html/wp-content/plugins/order-list-enhancer; cd /home/dobavki/public_html && \
+ssh shop 'PHP=/opt/alt/php-fpm83/usr/bin/php; WP="$PHP /usr/local/bin/wp --allow-root"; P=$SITE/wp-content/plugins/order-list-enhancer; cd $SITE && \
   for f in order-list-enhancer.php $(ls $P/includes/*.php); do $PHP -l "$f" >/dev/null && echo "ok $(basename $f)" || $PHP -l "$f"; done && \
   $WP eval "var_dump(class_exists(\"OLE_Phone_Validator\"),class_exists(\"OLE_Phone_Checkout\")); echo OLE_VERSION.\" phone_enabled=\".OLE_Settings::get()[\"phone_validate_enabled\"].\"\n\";"'
 node tests/phone/test-phone-js.cjs
