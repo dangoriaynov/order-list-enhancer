@@ -16,7 +16,7 @@ jQuery( function ( $ ) {
 		var $first = $( this ).find( 'tbody tr' ).first();
 		if ( ! $first.length ) { return; }
 		var $blank = $first.clone();
-		$blank.find( 'input' ).val( '' );
+		$blank.find( 'input' ).attr( 'value', '' ); // the attribute: outerHTML does not see .val()
 		$( this ).data( 'oleBlankRow', $blank.prop( 'outerHTML' ) );
 	} );
 
