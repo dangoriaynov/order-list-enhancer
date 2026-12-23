@@ -177,7 +177,7 @@ class ORDELIST_Plugin {
 		if ( 'edit' === $context && ! $ship_active && ! $copy_on && ! $edit_group && ! $total_color_active ) {
 			return;
 		}
-		if ( 'list' === $context && ! $dup_on && ! $ship_active && '' === $bulk_def && ! ORDELIST_Settings::is_yes( $opts, 'phone_validate_enabled' ) && ! $total_color_active && ! $seq_open ) {
+		if ( 'list' === $context && ! $dup_on && ! $ship_active && '' === $bulk_def && ! ORDELIST_Settings::is_yes( $opts, 'phone_validate_enabled' ) && ! $total_color_active && ! $seq_open && ! $fold_filters ) {
 			return;
 		}
 
