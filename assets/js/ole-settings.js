@@ -65,8 +65,7 @@ jQuery( function ( $ ) {
 	function refresh() {
 		if ( null !== baseline ) { setDirty( $form.serialize() !== baseline ); }
 	}
-	// Deferred: the row add/remove handlers that rebuild the table are bound on
-	// document, so they run after this one - serialize only once they are done.
+	// Deferred: serialize only once the handler that rebuilds the table is done.
 	function refreshLater() { setTimeout( refresh, 0 ); }
 
 	setTimeout( function () {
@@ -147,78 +146,28 @@ jQuery( function ( $ ) {
 		send( false );
 	} );
 
-	// Extras mapping: add/remove rows + (re)init WC product search.
-	function oleInitProductSearch( $scope ) {
-		( $scope || jQuery( '.ole-extras, .ole-combos' ) ).find( 'select.wc-product-search' ).each( function () {
-			var $s = jQuery( this );
-			if ( $s.data( 'select2' ) ) { return; }
-			if ( jQuery.fn.selectWoo ) {
-				$s.selectWoo( {
-					ajax: {
-						url: ( window.wc_enhanced_select_params && window.wc_enhanced_select_params.ajax_url ) || window.ajaxurl,
-						dataType: 'json',
-						delay: 250,
-						data: function ( params ) {
-							return { term: params.term, action: 'woocommerce_json_search_products_and_variations', security: ( window.wc_enhanced_select_params || {} ).search_products_nonce };
-						},
-						processResults: function ( data ) {
-							var out = [];
-							jQuery.each( data, function ( id, text ) { out.push( { id: id, text: text } ); } );
-							// Сортуємо тут: серверний порядок губиться через числові ключі JSON.
-							out.sort( function ( a, b ) { return a.text.localeCompare( b.text, document.documentElement.lang || undefined ); } );
-							return { results: out };
-						}
-					},
-					minimumInputLength: 2,
-					width: '100%',
-					dropdownAutoWidth: true,
-					// Lead the selected label with the size ("… - 500 г" -> "500 г - …")
-					// so variations stay distinguishable when the box truncates.
-					templateSelection: function ( data ) {
-						var t = ( data && data.text ) || '';
-						var i = t.lastIndexOf( ' - ' );
-						return i > -1 ? ( t.slice( i + 3 ) + ' - ' + t.slice( 0, i ) ) : t;
-					}
-				} );
-			}
+	// Extras and combo mapping: a new row is an emptied copy of the first one.
+	function emptyRow( $row ) {
+		$row.find( 'input' ).each( function () { this.value = 'number' === this.type ? 1 : ''; } );
+		$row.find( 'select' ).empty().append( '<option value="" selected></option>' ).trigger( 'change' );
+	}
+	function mappingRows( table, add, remove ) {
+		$form.on( 'click', add, function () {
+			var $row = $( table ).find( 'tbody tr' ).first().clone();
+			$row.find( '.select2-container' ).remove(); // the copy brings along the box select2 has drawn
+			$row.find( 'select' ).removeClass( 'select2-hidden-accessible' ).removeAttr( 'data-select2-id tabindex aria-hidden' );
+			emptyRow( $row );
+			$( table ).find( 'tbody' ).append( $row );
+			window.ordelistSearch.init( $row );
+		} );
+		$form.on( 'click', remove, function () {
+			var $row = $( this ).closest( 'tr' );
+			if ( $row.siblings().length ) { $row.remove(); }
+			else { emptyRow( $row ); }
 		} );
 	}
-	oleInitProductSearch();
-	jQuery( document ).on( 'click', '.ole-extra-add', function ( e ) {
-		e.preventDefault();
-		var $tbody = jQuery( '.ole-extras tbody' );
-		var $row = $tbody.find( 'tr' ).first().clone();
-		$row.find( 'input' ).val( '' );
-		$row.find( 'select' ).empty().append( '<option value="" selected></option>' ).val( '' );
-		$tbody.append( $row );
-		oleInitProductSearch( $row );
-	} );
-	jQuery( document ).on( 'click', '.ole-extra-remove', function ( e ) {
-		e.preventDefault();
-		var $rows = jQuery( '.ole-extras tbody tr' );
-		if ( $rows.length > 1 ) { jQuery( this ).closest( 'tr' ).remove(); }
-		else { jQuery( this ).closest( 'tr' ).find( 'input' ).val( '' ); jQuery( this ).closest( 'tr' ).find( 'select' ).val( null ); }
-	} );
-	// Комбо-мапінг: ті самі додати/прибрати, але з полем кількості (типово 1).
-	jQuery( document ).on( 'click', '.ole-combo-add', function ( e ) {
-		e.preventDefault();
-		var $tbody = jQuery( '.ole-combos tbody' );
-		var $row = $tbody.find( 'tr' ).first().clone();
-		$row.find( '.select2-container' ).remove(); // клон тягне вже відмальований select2
-		$row.find( 'select' ).each( function () {
-			jQuery( this ).removeClass( 'select2-hidden-accessible' ).removeAttr( 'data-select2-id tabindex aria-hidden' )
-				.empty().append( '<option value="" selected></option>' ).val( '' );
-		} );
-		$row.find( 'input[type=number]' ).val( 1 );
-		$tbody.append( $row );
-		oleInitProductSearch( $row );
-	} );
-	jQuery( document ).on( 'click', '.ole-combo-remove', function ( e ) {
-		e.preventDefault();
-		var $row = jQuery( this ).closest( 'tr' );
-		if ( jQuery( '.ole-combos tbody tr' ).length > 1 ) { $row.remove(); }
-		else { $row.find( 'select' ).val( null ).trigger( 'change' ); $row.find( 'input[type=number]' ).val( 1 ); }
-	} );
+	mappingRows( '.ole-extras', '.ole-extra-add', '.ole-extra-remove' );
+	mappingRows( '.ole-combos', '.ole-combo-add', '.ole-combo-remove' );
 } );
 
 ( function ( $ ) {

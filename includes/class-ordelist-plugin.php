@@ -139,169 +139,156 @@ class ORDELIST_Plugin {
 		if ( '' === $context || ! current_user_can( 'edit_shop_orders' ) ) {
 			return;
 		}
-		$opts        = ORDELIST_Settings::get();
-		// The row coloring and the badge are separate settings. With both off there
-		// is nothing to draw from a scan, so the scan itself is skipped.
-		$dup_color   = ORDELIST_Settings::is_yes( $opts, 'dup_color_enabled' );
-		$dup_badge   = ORDELIST_Settings::is_yes( $opts, 'dup_badge_enabled' );
-		$dup_on      = ORDELIST_Settings::is_yes( $opts, 'dup_enabled' ) && ( $dup_color || $dup_badge );
-		$ship_active = ( 'list' === $context )
-			? ORDELIST_Settings::is_yes( $opts, 'ship_enabled' )
-			: ORDELIST_Settings::is_yes( $opts, 'ship_color_edit' );
-		$copy_name   = ORDELIST_Settings::is_yes( $opts, 'copy_name' );
-		$copy_phone  = ORDELIST_Settings::is_yes( $opts, 'copy_phone' );
-		$copy_total  = ORDELIST_Settings::is_yes( $opts, 'copy_total' );
-		$copy_on     = $copy_name || $copy_phone || $copy_total;
-		$total_color_active = ORDELIST_Settings::is_yes( $opts, 'total_color_enabled' );
-		$bulk_def    = ( 'list' === $context ) ? (string) $opts['bulk_default_action'] : '';
-		$seq_open    = ( 'list' === $context ) && ORDELIST_Settings::is_yes( $opts, 'seq_open_enabled' );
-		$fold_filters = ( 'list' === $context ) && ORDELIST_Settings::is_yes( $opts, 'filters_collapse_enabled' );
-
-		// На екрана за редакция: групата на текущата поръчка (за да отворим същия модал).
-		$edit_group = null;
-		if ( 'edit' === $context && $dup_on && $dup_badge ) {
-			$oid = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : ( isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( $oid ) {
-				$built = ORDELIST_Duplicates::build( $opts );
-				$key   = (string) $oid;
-				if ( isset( $built['map'][ $key ] ) ) {
-					$g = (int) $built['map'][ $key ]['g'];
-					if ( isset( $built['groups'][ $g ] ) ) {
-						$edit_group = $built['groups'][ $g ];
-					}
-				}
-			}
-		}
-
-		// На редагуванні JS прави: оцветяване на адреса, копи-бутони и/или попъп.
-		if ( 'edit' === $context && ! $ship_active && ! $copy_on && ! $edit_group && ! $total_color_active ) {
+		$opts = ORDELIST_Settings::get();
+		$data = ( 'list' === $context ) ? $this->list_data( $opts ) : $this->edit_data( $opts );
+		if ( ! $data ) {
 			return;
 		}
-		if ( 'list' === $context && ! $dup_on && ! $ship_active && '' === $bulk_def && ! ORDELIST_Settings::is_yes( $opts, 'phone_validate_enabled' ) && ! $total_color_active && ! $seq_open ) {
-			return;
-		}
+		$total_color = ORDELIST_Settings::is_yes( $opts, 'total_color_enabled' );
 
-		$data = array(
-			'context'    => $context,
-			'decimalSep' => ( ',' === $opts['total_decimal_sep'] || '.' === $opts['total_decimal_sep'] ) ? $opts['total_decimal_sep'] : ',',
-			'phone'      => array(
-				'on' => ORDELIST_Settings::is_yes( $opts, 'normalize_phone' ),
-				'cc' => preg_replace( '/\D+/', '', (string) $opts['phone_cc'] ),
-			),
-			'flags'    => array(
-				'duplicates' => ( $dup_on && 'list' === $context ),
-				'dupColor'   => $dup_color,
-				'dupBadge'   => $dup_badge,
-				'shipping'   => $ship_active,
-				'foldFilters' => $fold_filters,
-				'copy'       => array(
-					'name'  => ( $copy_name && 'edit' === $context ),
-					'phone' => ( $copy_phone && 'edit' === $context ),
-					'total' => ( $copy_total && 'edit' === $context ),
-				),
-			),
-			'map'      => new stdClass(),
-			'groups'   => new stdClass(),
-			'shipping' => array(
-				'rules'   => array(),
-				'default' => array(
-					'color' => '',
-					'label' => '',
-				),
-			),
-			'palette'  => array( '#d63638', '#b26a00', '#7a4ce0', '#1a7a3c', '#0a6b9c', '#c2185b', '#00796b', '#5d4037' ),
-			'ajax'     => array(
-				'url'   => admin_url( 'admin-ajax.php' ),
-				'nonce' => wp_create_nonce( 'ordelist_group_details' ),
-			),
-			'i18n'     => array(
-				/* translators: %s: number of orders. */
-				'badge'       => __( 'customer · %s orders', 'ordelist' ),
-				/* translators: %s: matching criteria (phone, name, etc.). */
-				'badgeTitle'  => __( "Show this customer's orders. Matches: %s", 'ordelist' ),
-				/* translators: %s: number of orders. */
-				'dupBadge'    => __( 'duplicate · %s orders', 'ordelist' ),
-				/* translators: %s: number of orders. */
-				'ordersCount' => __( '%s orders', 'ordelist' ),
-				/* translators: %s: date of the first order. */
-				'since'       => __( 'first on %s', 'ordelist' ),
-				'close'       => __( 'Close', 'ordelist' ),
-				'noItems'     => __( '-', 'ordelist' ),
-				/* translators: %s: delivery method label. */
-				'shipTitle'   => __( 'Delivery: %s', 'ordelist' ),
-				'loading'     => __( 'Loading…', 'ordelist' ),
-				'error'       => __( 'Failed to load.', 'ordelist' ),
-				'copy'        => __( 'Copy', 'ordelist' ),
-				'copied'      => __( 'Copied', 'ordelist' ),
-				'phoneBadge'  => __( 'invalid phone', 'ordelist' ),
-				/* translators: %s: number of selected orders. */
-				'seqOpen'     => __( 'Open selected (%s)', 'ordelist' ),
-				'seqStop'     => __( 'Stop', 'ordelist' ),
-				'seqSec'      => __( 'sec', 'ordelist' ),
-				/* translators: %1$s: current number, %2$s: total. */
-				'seqProgress' => __( 'Opening %1$s / %2$s…', 'ordelist' ),
-				/* translators: %s: number of orders opened. */
-				'seqDone'     => __( 'Done (%s)', 'ordelist' ),
-				'filters'     => __( 'Search and filters', 'ordelist' ),
-				'filtersOn'   => __( 'Search and filters (in use)', 'ordelist' ),
-				'seqNone'     => __( 'Select some orders first.', 'ordelist' ),
-				'seqBlocked'  => __( 'Pop-ups are blocked - allow them for this site, then try again.', 'ordelist' ),
-			),
+		$data['context']             = $context;
+		$data['decimalSep']          = $opts['total_decimal_sep'];
+		$data['phone']               = array(
+			'on' => ORDELIST_Settings::is_yes( $opts, 'normalize_phone' ),
+			'cc' => $opts['phone_cc'],
 		);
-
-		if ( $dup_on && 'list' === $context ) {
-			$built = ORDELIST_Duplicates::build( $opts );
-			if ( ! empty( $built['map'] ) ) {
-				$data['map'] = $built['map'];
-			}
-			if ( ! empty( $built['groups'] ) ) {
-				$data['groups'] = $built['groups'];
-			}
-		}
-		if ( $ship_active ) {
+		$data['flags']['dupColor']   = ORDELIST_Settings::is_yes( $opts, 'dup_color_enabled' );
+		$data['flags']['dupBadge']   = ORDELIST_Settings::is_yes( $opts, 'dup_badge_enabled' );
+		$data['palette']             = array( '#d63638', '#b26a00', '#7a4ce0', '#1a7a3c', '#0a6b9c', '#c2185b', '#00796b', '#5d4037' );
+		$data['ajax']                = array(
+			'url'   => admin_url( 'admin-ajax.php' ),
+			'nonce' => wp_create_nonce( 'ordelist_group_details' ),
+		);
+		$data['totalColor']['on']    = $total_color;
+		$data['totalColor']['rules'] = $total_color ? ORDELIST_Order_Color::for_js( $opts )['rules'] : array();
+		$data['priceFormat']         = array(
+			'decimal'  => wc_get_price_decimal_separator(),
+			'thousand' => wc_get_price_thousand_separator(),
+		);
+		if ( $data['flags']['shipping'] ) {
 			$data['shipping'] = ORDELIST_Shipping::for_js( $opts );
 		}
-		if ( $edit_group ) {
-			$data['editGroup'] = $edit_group;
-		}
-		if ( 'list' === $context ) {
-			$data['bulkDefault'] = $bulk_def;
-			$data['bulkCache']   = (object) ORDELIST_Settings::bulk_actions();
-			$data['bulkNonce']   = wp_create_nonce( 'ordelist_bulk_actions' );
-			$data['seqOpen']     = array(
-				'enabled'  => $seq_open,
-				'interval' => (int) $opts['seq_open_interval'],
-			);
-		}
-		if ( 'list' === $context && ORDELIST_Settings::is_yes( $opts, 'phone_validate_enabled' ) ) {
-			$data['phoneInvalid'] = array_map( 'strval', ORDELIST_Phone_Checkout::invalid_order_ids() );
-		}
-
-		$data['totalColor'] = array(
-			'on'    => $total_color_active,
-			'rules' => $total_color_active ? ORDELIST_Order_Color::for_js( $opts )['rules'] : array(),
-		);
-		$data['priceFormat'] = array(
-			'decimal'  => function_exists( 'wc_get_price_decimal_separator' ) ? wc_get_price_decimal_separator() : '.',
-			'thousand' => function_exists( 'wc_get_price_thousand_separator' ) ? wc_get_price_thousand_separator() : ',',
-		);
-		if ( 'edit' === $context && $total_color_active ) {
-			$oid_tc = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : ( isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( $oid_tc ) {
-				$ord_tc = wc_get_order( $oid_tc );
-				if ( $ord_tc ) {
-					$data['totalColor']['orderTotal'] = (float) $ord_tc->get_total();
-				}
-			}
-		}
+		$data['i18n'] = self::script_texts();
 
 		wp_enqueue_style( 'ordelist-admin', ORDELIST_URL . 'assets/css/ole-admin.css', array(), ORDELIST_VERSION );
 		$admin_deps = array();
-		if ( $total_color_active ) {
+		if ( $total_color ) {
 			wp_enqueue_script( 'ordelist-order-color', ORDELIST_URL . 'assets/js/ole-order-color.js', array(), ORDELIST_VERSION, true );
 			$admin_deps[] = 'ordelist-order-color';
 		}
 		wp_enqueue_script( 'ordelist-admin', ORDELIST_URL . 'assets/js/ole-admin.js', $admin_deps, ORDELIST_VERSION, true );
 		wp_localize_script( 'ordelist-admin', 'ORDELIST_DATA', $data );
+	}
+
+	/** What only the orders list needs; null when nothing is on. */
+	private function list_data( $opts ) {
+		// The row coloring and the badge are separate settings. With both off there
+		// is nothing to draw from a scan, so the scan itself is skipped.
+		$duplicates = ORDELIST_Settings::is_yes( $opts, 'dup_enabled' )
+			&& ( ORDELIST_Settings::is_yes( $opts, 'dup_color_enabled' ) || ORDELIST_Settings::is_yes( $opts, 'dup_badge_enabled' ) );
+		$shipping   = ORDELIST_Settings::is_yes( $opts, 'ship_enabled' );
+		$fold       = ORDELIST_Settings::is_yes( $opts, 'filters_collapse_enabled' );
+		$one_by_one = ORDELIST_Settings::is_yes( $opts, 'seq_open_enabled' );
+		$phones     = ORDELIST_Settings::is_yes( $opts, 'phone_validate_enabled' );
+		$bulk       = (string) $opts['bulk_default_action'];
+		if ( ! $duplicates && ! $shipping && ! $fold && ! $one_by_one && ! $phones && '' === $bulk && ! ORDELIST_Settings::is_yes( $opts, 'total_color_enabled' ) ) {
+			return null;
+		}
+
+		$data = array(
+			'flags'       => array(
+				'duplicates'  => $duplicates,
+				'shipping'    => $shipping,
+				'foldFilters' => $fold,
+			),
+			'bulkDefault' => $bulk,
+			'bulkCache'   => (object) ORDELIST_Settings::bulk_actions(),
+			'bulkNonce'   => wp_create_nonce( 'ordelist_bulk_actions' ),
+			'seqOpen'     => array(
+				'enabled'  => $one_by_one,
+				'interval' => (int) $opts['seq_open_interval'],
+			),
+		);
+		if ( $duplicates ) {
+			$built          = ORDELIST_Duplicates::build( $opts );
+			$data['map']    = (object) $built['map'];
+			$data['groups'] = (object) $built['groups'];
+		}
+		if ( $phones ) {
+			$data['phoneInvalid'] = array_map( 'strval', ORDELIST_Phone_Checkout::invalid_order_ids() );
+		}
+		return $data;
+	}
+
+	/** What only the order screen needs; null when nothing is on. */
+	private function edit_data( $opts ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$order_id    = absint( $_GET['id'] ?? $_GET['post'] ?? 0 );
+		$shipping    = ORDELIST_Settings::is_yes( $opts, 'ship_color_edit' );
+		$total_color = ORDELIST_Settings::is_yes( $opts, 'total_color_enabled' );
+		$copy        = array(
+			'name'  => ORDELIST_Settings::is_yes( $opts, 'copy_name' ),
+			'phone' => ORDELIST_Settings::is_yes( $opts, 'copy_phone' ),
+			'total' => ORDELIST_Settings::is_yes( $opts, 'copy_total' ),
+		);
+		$group       = null;
+		if ( $order_id && ORDELIST_Settings::is_yes( $opts, 'dup_enabled' ) && ORDELIST_Settings::is_yes( $opts, 'dup_badge_enabled' ) ) {
+			$built = ORDELIST_Duplicates::build( $opts );
+			$group = $built['groups'][ $built['map'][ $order_id ]['g'] ?? 0 ] ?? null;
+		}
+		if ( ! $shipping && ! $total_color && ! array_filter( $copy ) && ! $group ) {
+			return null;
+		}
+
+		$data = array(
+			'flags' => array(
+				'shipping' => $shipping,
+				'copy'     => $copy,
+			),
+		);
+		if ( $group ) {
+			$data['editGroup'] = $group; // за да отворим същия модал като в списъка
+		}
+		$order = ( $total_color && $order_id ) ? wc_get_order( $order_id ) : null;
+		if ( $order ) {
+			$data['totalColor'] = array( 'orderTotal' => (float) $order->get_total() );
+		}
+		return $data;
+	}
+
+	private static function script_texts() {
+		return array(
+			/* translators: %s: number of orders. */
+			'badge'       => __( 'customer · %s orders', 'ordelist' ),
+			/* translators: %s: matching criteria (phone, name, etc.). */
+			'badgeTitle'  => __( "Show this customer's orders. Matches: %s", 'ordelist' ),
+			/* translators: %s: number of orders. */
+			'dupBadge'    => __( 'duplicate · %s orders', 'ordelist' ),
+			/* translators: %s: number of orders. */
+			'ordersCount' => __( '%s orders', 'ordelist' ),
+			/* translators: %s: date of the first order. */
+			'since'       => __( 'first on %s', 'ordelist' ),
+			'close'       => __( 'Close', 'ordelist' ),
+			'noItems'     => __( '-', 'ordelist' ),
+			/* translators: %s: delivery method label. */
+			'shipTitle'   => __( 'Delivery: %s', 'ordelist' ),
+			'loading'     => __( 'Loading…', 'ordelist' ),
+			'error'       => __( 'Failed to load.', 'ordelist' ),
+			'copy'        => __( 'Copy', 'ordelist' ),
+			'copied'      => __( 'Copied', 'ordelist' ),
+			'phoneBadge'  => __( 'invalid phone', 'ordelist' ),
+			/* translators: %s: number of selected orders. */
+			'seqOpen'     => __( 'Open selected (%s)', 'ordelist' ),
+			'seqStop'     => __( 'Stop', 'ordelist' ),
+			'seqSec'      => __( 'sec', 'ordelist' ),
+			/* translators: %1$s: current number, %2$s: total. */
+			'seqProgress' => __( 'Opening %1$s / %2$s…', 'ordelist' ),
+			/* translators: %s: number of orders opened. */
+			'seqDone'     => __( 'Done (%s)', 'ordelist' ),
+			'filters'     => __( 'Search and filters', 'ordelist' ),
+			'filtersOn'   => __( 'Search and filters (in use)', 'ordelist' ),
+			'seqNone'     => __( 'Select some orders first.', 'ordelist' ),
+			'seqBlocked'  => __( 'Pop-ups are blocked - allow them for this site, then try again.', 'ordelist' ),
+		);
 	}
 }
