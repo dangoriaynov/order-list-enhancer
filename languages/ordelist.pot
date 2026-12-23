@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Ordelist - Order List Enhancer for WooCommerce\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 15:27+0000\n"
+"POT-Creation-Date: 2026-12-23 17:22+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -61,36 +61,36 @@ msgid "Cancel"
 msgstr ""
 
 #. translators: %d: average number of days between orders.
-#: includes/class-ordelist-duplicates.php:93
+#: includes/class-ordelist-duplicates.php:118
 #, php-format
 msgid "once every %d days"
 msgstr ""
 
-#: includes/class-ordelist-duplicates.php:95
+#: includes/class-ordelist-duplicates.php:120
 msgid "same day"
 msgstr ""
 
-#: includes/class-ordelist-duplicates.php:104
+#: includes/class-ordelist-duplicates.php:129
 msgid "Customer"
 msgstr ""
 
-#: includes/class-ordelist-duplicates.php:306
+#: includes/class-ordelist-duplicates.php:325
 msgid "phone"
 msgstr ""
 
-#: includes/class-ordelist-duplicates.php:307
+#: includes/class-ordelist-duplicates.php:326
 msgid "e-mail"
 msgstr ""
 
-#: includes/class-ordelist-duplicates.php:308
+#: includes/class-ordelist-duplicates.php:327
 msgid "name"
 msgstr ""
 
-#: includes/class-ordelist-duplicates.php:309
+#: includes/class-ordelist-duplicates.php:328
 msgid "address"
 msgstr ""
 
-#: includes/class-ordelist-duplicates.php:310
+#: includes/class-ordelist-duplicates.php:329
 msgid "phone + name"
 msgstr ""
 
@@ -103,25 +103,25 @@ msgid "OLE - extras converted to product lines:"
 msgstr ""
 
 #. translators: 1: the combo product name, 2: the price the combo line had, 3: the resulting lines with their prices.
-#: includes/class-ordelist-extras.php:472
+#: includes/class-ordelist-extras.php:479
 #, php-format
 msgid "Was: «%1$s» (%2$s) - split into: %3$s"
 msgstr ""
 
 #. translators: 1: the combo product name, 2: the share of the combo price this line took.
-#: includes/class-ordelist-extras.php:480
+#: includes/class-ordelist-extras.php:487
 #, php-format
 msgid "Split out of combo «%1$s» (%2$s)"
 msgstr ""
 
 #. translators: 1: the add-on extra label, 2: the price it was converted from.
-#: includes/class-ordelist-extras.php:488
+#: includes/class-ordelist-extras.php:495
 #, php-format
 msgid "Converted from extra: «%1$s» (was %2$s)"
 msgstr ""
 
 #. translators: %s: the add-on extra label.
-#: includes/class-ordelist-extras.php:500
+#: includes/class-ordelist-extras.php:507
 #, php-format
 msgid "Extra «%s» moved to its own line"
 msgstr ""
@@ -228,8 +228,8 @@ msgid "Sold in %s"
 msgstr ""
 
 #: includes/class-ordelist-forecast-admin.php:87
-#: includes/class-ordelist-print-stock-admin.php:262
-#: includes/class-ordelist-print-stock-admin.php:296
+#: includes/class-ordelist-print-stock-admin.php:268
+#: includes/class-ordelist-print-stock-admin.php:302
 msgid "Stock"
 msgstr ""
 
@@ -238,9 +238,9 @@ msgid "Good until (optional)"
 msgstr ""
 
 #: includes/class-ordelist-forecast-admin.php:89
-#: includes/class-ordelist-print-stock-admin.php:285
-#: includes/class-ordelist-print-stock-admin.php:327
-#: includes/class-ordelist-warranty-admin.php:218
+#: includes/class-ordelist-print-stock-admin.php:291
+#: includes/class-ordelist-print-stock-admin.php:333
+#: includes/class-ordelist-warranty-admin.php:220
 msgid "Add"
 msgstr ""
 
@@ -255,9 +255,9 @@ msgstr ""
 #: includes/class-ordelist-forecast-admin.php:92
 #: includes/class-ordelist-forecast-admin.php:210
 #: includes/class-ordelist-print-stock-admin.php:64
-#: includes/class-ordelist-print-stock-admin.php:315
+#: includes/class-ordelist-print-stock-admin.php:321
 #: includes/class-ordelist-warranty-admin.php:57
-#: includes/class-ordelist-warranty-admin.php:228
+#: includes/class-ordelist-warranty-admin.php:230
 msgid "Save"
 msgstr ""
 
@@ -281,10 +281,10 @@ msgid ""
 msgstr ""
 
 #: includes/class-ordelist-forecast-admin.php:194
-#: includes/class-ordelist-print-stock-admin.php:281
+#: includes/class-ordelist-print-stock-admin.php:287
 #: includes/class-ordelist-settings-page.php:562
 #: includes/class-ordelist-settings-page.php:598
-#: includes/class-ordelist-warranty-admin.php:213
+#: includes/class-ordelist-warranty-admin.php:215
 msgid "Search for a product…"
 msgstr ""
 
@@ -362,114 +362,114 @@ msgid "Phone may be invalid - please verify."
 msgstr ""
 
 #. translators: %s: number of orders.
-#: includes/class-ordelist-plugin.php:218
+#: includes/class-ordelist-plugin.php:219
 #, php-format
 msgid "customer · %s orders"
 msgstr ""
 
 #. translators: %s: matching criteria (phone, name, etc.).
-#: includes/class-ordelist-plugin.php:220
+#: includes/class-ordelist-plugin.php:221
 #, php-format
 msgid "Show this customer's orders. Matches: %s"
 msgstr ""
 
 #. translators: %s: number of orders.
-#: includes/class-ordelist-plugin.php:222
+#: includes/class-ordelist-plugin.php:223
 #, php-format
 msgid "duplicate · %s orders"
 msgstr ""
 
 #. translators: %s: number of orders.
-#: includes/class-ordelist-plugin.php:224
+#: includes/class-ordelist-plugin.php:225
 #, php-format
 msgid "%s orders"
 msgstr ""
 
 #. translators: %s: date of the first order.
-#: includes/class-ordelist-plugin.php:226
+#: includes/class-ordelist-plugin.php:227
 #, php-format
 msgid "first on %s"
 msgstr ""
 
-#: includes/class-ordelist-plugin.php:227
+#: includes/class-ordelist-plugin.php:228
 msgid "Close"
 msgstr ""
 
-#: includes/class-ordelist-plugin.php:228
+#: includes/class-ordelist-plugin.php:229
 msgid "-"
 msgstr ""
 
 #. translators: %s: delivery method label.
-#: includes/class-ordelist-plugin.php:230
+#: includes/class-ordelist-plugin.php:231
 #, php-format
 msgid "Delivery: %s"
 msgstr ""
 
-#: includes/class-ordelist-plugin.php:231
+#: includes/class-ordelist-plugin.php:232
 msgid "Loading…"
 msgstr ""
 
-#: includes/class-ordelist-plugin.php:232
+#: includes/class-ordelist-plugin.php:233
 msgid "Failed to load."
 msgstr ""
 
-#: includes/class-ordelist-plugin.php:233
+#: includes/class-ordelist-plugin.php:234
 msgid "Copy"
 msgstr ""
 
-#: includes/class-ordelist-plugin.php:234
+#: includes/class-ordelist-plugin.php:235
 msgid "Copied"
 msgstr ""
 
-#: includes/class-ordelist-plugin.php:235
+#: includes/class-ordelist-plugin.php:236
 msgid "invalid phone"
 msgstr ""
 
 #. translators: %s: number of selected orders.
-#: includes/class-ordelist-plugin.php:237
+#: includes/class-ordelist-plugin.php:238
 #, php-format
 msgid "Open selected (%s)"
 msgstr ""
 
-#: includes/class-ordelist-plugin.php:238
+#: includes/class-ordelist-plugin.php:239
 msgid "Stop"
 msgstr ""
 
-#: includes/class-ordelist-plugin.php:239
+#: includes/class-ordelist-plugin.php:240
 msgid "sec"
 msgstr ""
 
 #. translators: %1$s: current number, %2$s: total.
-#: includes/class-ordelist-plugin.php:241
+#: includes/class-ordelist-plugin.php:242
 #, php-format
 msgid "Opening %1$s / %2$s…"
 msgstr ""
 
 #. translators: %s: number of orders opened.
-#: includes/class-ordelist-plugin.php:243
+#: includes/class-ordelist-plugin.php:244
 #, php-format
 msgid "Done (%s)"
 msgstr ""
 
-#: includes/class-ordelist-plugin.php:244
+#: includes/class-ordelist-plugin.php:245
 msgid "Search and filters"
 msgstr ""
 
-#: includes/class-ordelist-plugin.php:245
+#: includes/class-ordelist-plugin.php:246
 msgid "Search and filters (in use)"
 msgstr ""
 
-#: includes/class-ordelist-plugin.php:246
+#: includes/class-ordelist-plugin.php:247
 msgid "Select some orders first."
 msgstr ""
 
-#: includes/class-ordelist-plugin.php:247
+#: includes/class-ordelist-plugin.php:248
 msgid "Pop-ups are blocked - allow them for this site, then try again."
 msgstr ""
 
 #: includes/class-ordelist-print-stock-admin.php:28
 #: includes/class-ordelist-print-stock-admin.php:29
-#: includes/class-ordelist-print-stock-admin.php:255
+#: includes/class-ordelist-print-stock-admin.php:261
 #: includes/class-ordelist-settings-page.php:638
 msgid "Print consumables"
 msgstr ""
@@ -487,22 +487,22 @@ msgid "How many printed copies to add?"
 msgstr ""
 
 #: includes/class-ordelist-print-stock-admin.php:65
-#: includes/class-ordelist-print-stock.php:207
+#: includes/class-ordelist-print-stock.php:214
 msgid "Instruction"
 msgstr ""
 
 #: includes/class-ordelist-print-stock-admin.php:66
-#: includes/class-ordelist-print-stock-admin.php:273
+#: includes/class-ordelist-print-stock-admin.php:279
 msgid "Set"
 msgstr ""
 
 #: includes/class-ordelist-print-stock-admin.php:67
-#: includes/class-ordelist-print-stock-admin.php:274
+#: includes/class-ordelist-print-stock-admin.php:280
 msgid "+ printed"
 msgstr ""
 
 #: includes/class-ordelist-print-stock-admin.php:68
-#: includes/class-ordelist-print-stock-admin.php:215
+#: includes/class-ordelist-print-stock-admin.php:221
 msgid "+ File"
 msgstr ""
 
@@ -514,113 +514,113 @@ msgstr ""
 msgid "Attach"
 msgstr ""
 
-#: includes/class-ordelist-print-stock-admin.php:208
-#: includes/class-ordelist-print-stock-admin.php:212
+#: includes/class-ordelist-print-stock-admin.php:214
+#: includes/class-ordelist-print-stock-admin.php:218
 msgid "Remove file"
 msgstr ""
 
-#: includes/class-ordelist-print-stock-admin.php:211
+#: includes/class-ordelist-print-stock-admin.php:217
 msgid "(file deleted)"
 msgstr ""
 
-#: includes/class-ordelist-print-stock-admin.php:257
+#: includes/class-ordelist-print-stock-admin.php:263
 msgid "Stickers"
 msgstr ""
 
-#: includes/class-ordelist-print-stock-admin.php:258
+#: includes/class-ordelist-print-stock-admin.php:264
 msgid ""
 "Sticker stock per product or variation - decreases by the ordered quantity. "
 "Add a product below: pick a variation for per-variation stock, or the "
 "product for one shared count."
 msgstr ""
 
-#: includes/class-ordelist-print-stock-admin.php:261
-#: includes/class-ordelist-print-stock-admin.php:294
+#: includes/class-ordelist-print-stock-admin.php:267
+#: includes/class-ordelist-print-stock-admin.php:300
 msgid "Name"
 msgstr ""
 
-#: includes/class-ordelist-print-stock-admin.php:263
-#: includes/class-ordelist-print-stock-admin.php:297
+#: includes/class-ordelist-print-stock-admin.php:269
+#: includes/class-ordelist-print-stock-admin.php:303
 msgid "Files"
 msgstr ""
 
-#: includes/class-ordelist-print-stock-admin.php:264
-#: includes/class-ordelist-print-stock-admin.php:298
-#: includes/class-ordelist-warranty-admin.php:209
+#: includes/class-ordelist-print-stock-admin.php:270
+#: includes/class-ordelist-print-stock-admin.php:304
+#: includes/class-ordelist-warranty-admin.php:211
 msgid "Actions"
 msgstr ""
 
-#: includes/class-ordelist-print-stock-admin.php:275
+#: includes/class-ordelist-print-stock-admin.php:281
 #: includes/class-ordelist-warranty-admin.php:58
-#: includes/class-ordelist-warranty-admin.php:229
+#: includes/class-ordelist-warranty-admin.php:231
 msgid "Delete"
 msgstr ""
 
-#: includes/class-ordelist-print-stock-admin.php:290
+#: includes/class-ordelist-print-stock-admin.php:296
 msgid "Instruction sheets"
 msgstr ""
 
-#: includes/class-ordelist-print-stock-admin.php:291
+#: includes/class-ordelist-print-stock-admin.php:297
 msgid ""
 "One sheet can cover several products. Each order containing any of its "
 "products consumes one copy."
 msgstr ""
 
-#: includes/class-ordelist-print-stock-admin.php:295
+#: includes/class-ordelist-print-stock-admin.php:301
 msgid "Products"
 msgstr ""
 
-#: includes/class-ordelist-print-stock-admin.php:305
-#: includes/class-ordelist-print-stock-admin.php:323
+#: includes/class-ordelist-print-stock-admin.php:311
+#: includes/class-ordelist-print-stock-admin.php:329
 msgid "Search for products…"
 msgstr ""
 
-#: includes/class-ordelist-print-stock-admin.php:321
+#: includes/class-ordelist-print-stock-admin.php:327
 msgid "New sheet name"
 msgstr ""
 
-#: includes/class-ordelist-print-stock.php:203
+#: includes/class-ordelist-print-stock.php:210
 msgid "OLE - time to print more consumables"
 msgstr ""
 
-#: includes/class-ordelist-print-stock.php:204
+#: includes/class-ordelist-print-stock.php:211
 msgid "These items dropped to their low threshold:"
 msgstr ""
 
-#: includes/class-ordelist-print-stock.php:208
+#: includes/class-ordelist-print-stock.php:215
 msgid "Sticker"
 msgstr ""
 
 #. translators: 1: type, 2: name, 3: remaining stock.
-#: includes/class-ordelist-print-stock.php:210
+#: includes/class-ordelist-print-stock.php:217
 #, php-format
 msgid "%1$s \"%2$s\" - %3$d left"
 msgstr ""
 
-#: includes/class-ordelist-print-stock.php:239
-#: includes/class-ordelist-print-stock.php:269
+#: includes/class-ordelist-print-stock.php:246
+#: includes/class-ordelist-print-stock.php:286
 msgid "Sticker stock"
 msgstr ""
 
-#: includes/class-ordelist-print-stock.php:241
+#: includes/class-ordelist-print-stock.php:248
 msgid ""
 "Printed stickers on hand for this product. Decreases by the quantity "
 "ordered. Leave blank to not track."
 msgstr ""
 
 #. translators: %d: number of low items.
-#: includes/class-ordelist-print-stock.php:314
+#: includes/class-ordelist-print-stock.php:328
 #, php-format
 msgid "%d print consumable is low - time to print more."
 msgid_plural "%d print consumables are low - time to print more."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-ordelist-print-stock.php:316
+#: includes/class-ordelist-print-stock.php:330
 msgid "Open stock"
 msgstr ""
 
-#: includes/class-ordelist-print-stock.php:321
+#: includes/class-ordelist-print-stock.php:335
 msgid "Print"
 msgstr ""
 
@@ -1082,7 +1082,7 @@ msgid "Extra text (as shown on the order)"
 msgstr ""
 
 #: includes/class-ordelist-settings-page.php:551
-#: includes/class-ordelist-warranty-admin.php:204
+#: includes/class-ordelist-warranty-admin.php:206
 msgid "Product"
 msgstr ""
 
@@ -1190,7 +1190,7 @@ msgstr ""
 #: includes/class-ordelist-settings-page.php:671
 #: includes/class-ordelist-warranty-admin.php:24
 #: includes/class-ordelist-warranty-admin.php:25
-#: includes/class-ordelist-warranty-admin.php:200
+#: includes/class-ordelist-warranty-admin.php:202
 msgid "Warranty dates"
 msgstr ""
 
@@ -1217,7 +1217,7 @@ msgid "Batches page"
 msgstr ""
 
 #: includes/class-ordelist-settings-page.php:684
-#: includes/class-ordelist-warranty.php:247
+#: includes/class-ordelist-warranty.php:252
 msgid "Open warranty dates"
 msgstr ""
 
@@ -1271,73 +1271,76 @@ msgstr ""
 msgid "Delete this batch?"
 msgstr ""
 
-#: includes/class-ordelist-warranty-admin.php:175
-#: includes/class-ordelist-warranty-admin.php:184
-msgid "Expired"
+#: includes/class-ordelist-warranty-admin.php:177
+msgid "Below zero"
 msgstr ""
 
-#: includes/class-ordelist-warranty-admin.php:178
+#: includes/class-ordelist-warranty-admin.php:180
 msgid "Sold out"
 msgstr ""
 
-#: includes/class-ordelist-warranty-admin.php:187
+#: includes/class-ordelist-warranty-admin.php:186
+msgid "Expired"
+msgstr ""
+
+#: includes/class-ordelist-warranty-admin.php:189
 msgid "Expiring soon"
 msgstr ""
 
-#: includes/class-ordelist-warranty-admin.php:201
+#: includes/class-ordelist-warranty-admin.php:203
 msgid ""
 "Batches of stock with their \"valid until\" dates. Sales reduce the oldest "
 "batch first; cancelled or refunded orders put the units back."
 msgstr ""
 
-#: includes/class-ordelist-warranty-admin.php:205
+#: includes/class-ordelist-warranty-admin.php:207
 msgid "Valid until"
 msgstr ""
 
-#: includes/class-ordelist-warranty-admin.php:206
+#: includes/class-ordelist-warranty-admin.php:208
 msgid "Quantity"
 msgstr ""
 
-#: includes/class-ordelist-warranty-admin.php:207
+#: includes/class-ordelist-warranty-admin.php:209
 msgid "Note"
 msgstr ""
 
-#: includes/class-ordelist-warranty-admin.php:208
+#: includes/class-ordelist-warranty-admin.php:210
 msgid "Status"
 msgstr ""
 
-#: includes/class-ordelist-warranty-admin.php:216
+#: includes/class-ordelist-warranty-admin.php:218
 msgid "Note (lot number…)"
 msgstr ""
 
 #. translators: %d: number of products/variations without batches.
-#: includes/class-ordelist-warranty-admin.php:237
+#: includes/class-ordelist-warranty-admin.php:239
 #, php-format
 msgid "Products without batch data (%d)"
 msgstr ""
 
-#: includes/class-ordelist-warranty.php:188
+#: includes/class-ordelist-warranty.php:193
 msgid "OLE - product expiry dates need attention"
 msgstr ""
 
-#: includes/class-ordelist-warranty.php:191
+#: includes/class-ordelist-warranty.php:196
 msgid "Expired:"
 msgstr ""
 
 #. translators: %d: warning window in days.
-#: includes/class-ordelist-warranty.php:199
+#: includes/class-ordelist-warranty.php:204
 #, php-format
 msgid "Expiring within %d days:"
 msgstr ""
 
 #. translators: 1: product name, 2: expiry date, 3: quantity left.
-#: includes/class-ordelist-warranty.php:213
+#: includes/class-ordelist-warranty.php:218
 #, php-format
 msgid "%1$s - %2$s, %3$d left"
 msgstr ""
 
 #. translators: 1: number of batches, 2: warning window in days.
-#: includes/class-ordelist-warranty.php:237
+#: includes/class-ordelist-warranty.php:242
 #, php-format
 msgid "%1$d product batch expires within %2$d days"
 msgid_plural "%1$d product batches expire within %2$d days"
@@ -1345,7 +1348,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of batches.
-#: includes/class-ordelist-warranty.php:241
+#: includes/class-ordelist-warranty.php:246
 #, php-format
 msgid "%d batch already expired"
 msgid_plural "%d batches already expired"

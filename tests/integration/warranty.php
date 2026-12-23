@@ -114,3 +114,8 @@ it( 'editing a batch keeps what orders took meanwhile', function () {
 	ajax( 'ordelist_wr_save', 'ordelist_wr', array( 'id' => $id, 'expiry' => '2030-06-01', 'qty' => '12', 'was' => '7', 'note' => 'shelf' ) );
 	same( array( 12 ), left( $id ), 'five more arrived' );
 } );
+
+it( 'a batch sold below zero is not called expired', function () {
+	$id = batch( product(), '2030-05-01', -2 );
+	same( 'Below zero', ORDELIST_Warranty_Admin::status_label( ORDELIST_Warranty_Store::get_batch( $id ) ), 'status' );
+} );

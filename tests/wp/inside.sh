@@ -12,4 +12,5 @@ status=0
 for storage in hpos posts; do
   ORDER_STORAGE=$storage php /plugin/tests/wp/run.php "$@" || status=1
 done
+php /plugin/tests/wp/uninstall.php || status=1
 exit $status

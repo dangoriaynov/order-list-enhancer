@@ -174,7 +174,7 @@ class ORDELIST_Warranty_Admin {
 	/** Текстова мітка статусу (колонка «Статус» + доступність) - той самий пріоритет, що й у status_class(). */
 	public static function status_label( $row, $o = null, $today = null ) {
 		if ( (int) $row['qty'] < 0 ) {
-			return __( 'Expired', 'ordelist' );
+			return __( 'Below zero', 'ordelist' ); // more was sold than was ever entered
 		}
 		if ( 0 === (int) $row['qty'] ) {
 			return __( 'Sold out', 'ordelist' );
