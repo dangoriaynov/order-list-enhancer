@@ -102,16 +102,18 @@
 	}
 
 	// ---- завантаження товару ----
+	var asked = 0;
 	$( document ).on( 'change', '.ole-fc-product', function () {
 		var picked = parseInt( $( this ).val(), 10 ) || 0;
 		if ( ! picked ) { return; }
+		var mine = ++asked; // відповідь на попередній вибір може прийти пізніше
 		// Поки дані в дорозі: все нижче ховаємо, крутиться лише спінер біля вибору товару.
 		$( '.ole-fc-needs-product' ).attr( 'hidden', true );
 		$( '.ole-fc-result' ).attr( 'hidden', true );
 		$( '.ole-fc-loader' ).removeAttr( 'hidden' );
 		post( { product: picked } ).done( function ( r ) {
 			var d = r && r.data;
-			if ( ! d ) { return; }
+			if ( ! d || mine !== asked ) { return; }
 			// Показуємо блоки ПЕРЕД малюванням: canvas у hidden-контейнері має нульовий розмір.
 			$( '.ole-fc-needs-product' ).removeAttr( 'hidden' );
 			state.data = d;
@@ -140,8 +142,8 @@
 			} else {
 				recalc();
 			}
-		} ).fail( function () { window.alert( ORDELIST_FC.i18n.error ); } )
-			.always( function () { $( '.ole-fc-loader' ).attr( 'hidden', true ); } );
+		} ).fail( function () { if ( mine === asked ) { window.alert( ORDELIST_FC.i18n.error ); } } )
+			.always( function () { if ( mine === asked ) { $( '.ole-fc-loader' ).attr( 'hidden', true ); } } );
 	} );
 
 	function fillRefYears() {
@@ -163,20 +165,19 @@
 	$( document ).on( 'click', '.ole-fc-save-tuning', function () {
 		if ( ! state.data || ! state.refYear ) { return; }
 		var $btn = $( this );
-		$btn.prop( 'disabled', true );
-		post( {
+		var data = state.data;
+		var sent = {
 			action: 'ordelist_fc_save_tuning',
 			target: targetId(),
 			year:   state.refYear,
 			coef:   parseFloat( $( '.ole-fc-coef' ).val() ) || 0,
 			margin: parseInt( $( '.ole-fc-margin' ).val(), 10 ) || 0
-		} ).done( function ( r ) {
+		};
+		$btn.prop( 'disabled', true );
+		post( sent ).done( function ( r ) {
 			if ( r && r.success ) {
-				state.data.tuning = state.data.tuning || {};
-				state.data.tuning[ targetId() + ':' + state.refYear ] = {
-					coef:   parseFloat( $( '.ole-fc-coef' ).val() ) || 0,
-					margin: parseInt( $( '.ole-fc-margin' ).val(), 10 ) || 0
-				};
+				data.tuning = data.tuning || {};
+				data.tuning[ sent.target + ':' + sent.year ] = { coef: sent.coef, margin: sent.margin };
 				$btn.text( ORDELIST_FC.i18n.saved );
 				setTimeout( function () { $btn.text( ORDELIST_FC.i18n.save ); }, 1500 );
 			} else {
@@ -400,6 +401,7 @@
 		var $body = $( '.ole-fc-vars tbody' ).empty();
 		if ( ! p || ! state.data || ! state.refYear ) { return; }
 		var year = state.refYear;
+		var tracked = C.tracked( state.data.batches, state.target );
 		var $tr  = $( '<tr/>' );
 		$( '<th/>' ).text( ORDELIST_FC.i18n.varL ).appendTo( $tr );
 		$( '<th/>' ).text( ORDELIST_FC.i18n.soldIn.replace( '%s', year ) + ', ' + ORDELIST_FC.i18n.pcs ).appendTo( $tr );
@@ -416,8 +418,8 @@
 			for ( var b = 0; b < state.data.batches.length; b++ ) {
 				if ( state.data.batches[ b ].variation_id === v.id && ! state.data.batches[ b ].expired ) { stock += state.data.batches[ b ].qty; }
 			}
-			// Без жодної партії в товару - показуємо склад WooCommerce (як і панель вище).
-			if ( 0 === state.data.batches.length && null !== v.wc_stock && undefined !== v.wc_stock ) { stock = v.wc_stock; }
+			// Без партій - склад WooCommerce, як і панель вище.
+			if ( ! tracked && null !== v.wc_stock && undefined !== v.wc_stock ) { stock = v.wc_stock; }
 			var $r = $( '<tr/>' );
 			$( '<td/>' ).text( v.name ).appendTo( $r );
 			$( '<td/>' ).text( pcs ).appendTo( $r );

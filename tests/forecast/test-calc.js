@@ -82,6 +82,8 @@ r = plan( [ { variation_id: 12, expiry: '2099-12-31', qty: 40 }, { variation_id:
 check( r.usable === 50, 'the batch that expires first is sold first, whatever the order in the list' );
 r = plan( [ good, { variation_id: 11, expiry: '2099-12-31', qty: 3 }, { variation_id: 12, expiry: '2099-12-31', qty: 2 } ], { unit: 'kg' } );
 check( r.stock === 14.5, 'kilograms leave out a variation without weight' );
+check( C.tracked( [ good ], { type: 'product' } ) && C.tracked( [ good ], { type: 'variation', id: 10 } ), 'a product with batches is tracked' );
+check( ! C.tracked( [ good ], { type: 'variation', id: 11 } ), 'batches of another variation do not count for this one' );
 r = plan( [ good, { variation_id: 12, expiry: '2099-12-31', qty: 2 } ], { target: { type: 'variation', id: 12 } } );
 check( r.stock === 2 && r.tracked, 'one variation counts only its own batches' );
 r = plan( [] );
