@@ -49,31 +49,17 @@ jobs:
           esac
           grep -q "^= ${VERSION} =" readme.txt || { echo "::error::readme.txt has no changelog entry for ${VERSION}"; exit 1; }
 
-      # --- The admin-side logic, as the browser runs it ---------------------------------------------
+      # --- The logic, as PHP and the browser run it ---------------------------------------------------
+      # The tests in a real WooCommerce run on every pull request (tests.yml).
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Browser-side tests
-        run: |
-          # tests/lib/ holds the shared fake DOM, not a suite.
-          for f in $(ls tests/*/*.cjs tests/*/*.js | grep -v '/lib/'); do
-            echo "--- $f"
-            node "$f" || exit 1
-          done
-
-      # --- The server-side logic ---------------------------------------------------------------------
-      # tests/extras/it-*.php are integration tests: they need a booted WordPress with WooCommerce and
-      # are run on the dev site, not here.
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.1'
           coverage: none
-      - name: PHP tests
-        run: |
-          for f in $(ls tests/*/*.php | grep -v '/it-'); do
-            echo "--- $f"
-            php "$f" || exit 1
-          done
+      - name: Tests
+        run: bin/test unit
 
       # --- Bulgarian, compiled from what the .po actually says ---------------------------------------
       # A .mo built from an older .po is a translation WordPress never reads. The comparison is on

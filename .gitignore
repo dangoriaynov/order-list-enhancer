@@ -5,3 +5,4 @@ dist/
 .claude/
 .superpowers/
 .svn-wc/
+tests/wp/.cache/
