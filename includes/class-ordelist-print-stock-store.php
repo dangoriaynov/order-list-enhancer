@@ -52,7 +52,6 @@ class ORDELIST_Print_Stock_Store {
 				name VARCHAR(191) NOT NULL DEFAULT '',
 				ref_id BIGINT NOT NULL DEFAULT 0,
 				stock INT NOT NULL DEFAULT 0,
-				low_notified TINYINT(1) NOT NULL DEFAULT 0,
 				attachments TEXT NULL,
 				updated_at DATETIME NULL,
 				PRIMARY KEY  (id),
@@ -132,9 +131,7 @@ class ORDELIST_Print_Stock_Store {
 		if ( ! $row || 0 === $diff ) {
 			return array( 'before' => $now, 'after' => $now );
 		}
-		$res = self::apply_delta( (int) $id, $diff, 0, 'manual' );
-		self::rearm_if_above( (int) $id );
-		return $res;
+		return self::apply_delta( (int) $id, $diff, 0, 'manual' );
 	}
 
 	/** Створює/оновлює наліпку для товару/варіації; $was - див. correct_stock(). */
@@ -155,8 +152,8 @@ class ORDELIST_Print_Stock_Store {
 		}
 		$wpdb->insert(
 			$c,
-			array( 'type' => 'sticker', 'name' => $name, 'ref_id' => (int) $ref_id, 'stock' => (int) $stock, 'low_notified' => 0, 'updated_at' => self::now() ),
-			array( '%s', '%s', '%d', '%d', '%d', '%s' )
+			array( 'type' => 'sticker', 'name' => $name, 'ref_id' => (int) $ref_id, 'stock' => (int) $stock, 'updated_at' => self::now() ),
+			array( '%s', '%s', '%d', '%d', '%s' )
 		);
 		return (int) $wpdb->insert_id;
 	}
@@ -166,12 +163,10 @@ class ORDELIST_Print_Stock_Store {
 		$c = self::table_consumable();
 		$wpdb->update( $c, array( 'stock' => (int) $stock, 'updated_at' => self::now() ), array( 'id' => (int) $id ), array( '%d', '%s' ), array( '%d' ) );
 		self::log( 0, (int) $id, (int) $actor_delta, 'manual' );
-		self::rearm_if_above( (int) $id );
 	}
 
 	public static function add_stock( $id, $amount ) {
 		self::apply_delta( (int) $id, (int) $amount, 0, 'manual' );
-		self::rearm_if_above( (int) $id );
 	}
 
 	public static function all_consumables() {
@@ -207,8 +202,8 @@ class ORDELIST_Print_Stock_Store {
 		global $wpdb;
 		$wpdb->insert(
 			self::table_consumable(),
-			array( 'type' => 'instruction', 'name' => $name, 'ref_id' => 0, 'stock' => (int) $stock, 'low_notified' => 0, 'updated_at' => self::now() ),
-			array( '%s', '%s', '%d', '%d', '%d', '%s' )
+			array( 'type' => 'instruction', 'name' => $name, 'ref_id' => 0, 'stock' => (int) $stock, 'updated_at' => self::now() ),
+			array( '%s', '%s', '%d', '%d', '%s' )
 		);
 		$id = (int) $wpdb->insert_id;
 		self::set_sheet_products( $id, $product_ids );
@@ -287,11 +282,6 @@ class ORDELIST_Print_Stock_Store {
 		return false;
 	}
 
-	public static function set_low_notified( $id, $flag ) {
-		global $wpdb;
-		$wpdb->update( self::table_consumable(), array( 'low_notified' => (int) $flag ), array( 'id' => (int) $id ), array( '%d' ), array( '%d' ) );
-	}
-
 	public static function low_count( $sticker_threshold, $instruction_threshold ) {
 		global $wpdb;
 		$c = self::table_consumable();
@@ -301,17 +291,6 @@ class ORDELIST_Print_Stock_Store {
 			(int) $sticker_threshold,
 			(int) $instruction_threshold
 		) );
-	}
-
-	/** Якщо запас піднявся вище порогу свого типу - переозброїти low_notified. */
-	private static function rearm_if_above( $id ) {
-		$row = self::get_consumable( $id );
-		if ( ! $row || (int) $row['low_notified'] === 0 ) {
-			return;
-		}
-		if ( (int) $row['stock'] > ORDELIST_Print_Stock::threshold_for( $row['type'] ) ) {
-			self::set_low_notified( (int) $id, 0 );
-		}
 	}
 
 	private static function log( $order_id, $consumable_id, $delta, $reason ) {

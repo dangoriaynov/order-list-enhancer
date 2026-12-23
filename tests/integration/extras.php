@@ -66,6 +66,21 @@ it( 'a mapped product add-on leaves its line and becomes a product', function ()
 	same( 1.5, (float) $item->get_meta( '_pao_total' ), 'price of the add-ons left' );
 } );
 
+it( 'an add-on mapped later joins the ones the order screen already names', function () {
+	$extra = product( 'Extra' );
+	map_extra( '+ pH kit', $extra->get_id() );
+	$order = place( order_with_addons( product( 'Sold' ), 7.5, array( '+ pH kit' => 1, '+ engraving' => 1.5 ) ) );
+	map_extra( '+ engraving', $extra->get_id() );
+	do_action( 'woocommerce_order_action_ordelist_convert_extras', $order );
+
+	$item = current( wc_get_order( $order->get_id() )->get_items() );
+	ob_start();
+	ORDELIST_Extras::render_item_provenance( $item->get_id(), $item );
+	$shown = ob_get_clean();
+	contains( '+ pH kit', $shown, 'moved at the checkout' );
+	contains( '+ engraving', $shown, 'moved by the action' );
+} );
+
 it( 'a mapped checkout add-on turns from a fee into a product', function () {
 	$sold  = product( 'Sold' );
 	$extra = product( 'Extra' );

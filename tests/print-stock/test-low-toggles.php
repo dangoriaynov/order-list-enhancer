@@ -4,7 +4,6 @@ define( 'ABSPATH', true );
 
 $saved = array();
 $mails = array();
-$flags = array();
 
 function get_option( $k, $d = false ) {
 	global $saved;
@@ -31,7 +30,6 @@ class ORDELIST_Print_Stock_Admin {
 }
 class ORDELIST_Print_Stock_Store {
 	public static function get_consumable( $id ) { return array( 'id' => $id, 'name' => 'Label', 'type' => 'sticker', 'stock' => 5 ); }
-	public static function set_low_notified( $id, $v ) { global $flags; $flags[ $id ] = $v; }
 	public static function get_attachments( $id ) { return array(); }
 	public static function low_count( $s, $i ) { return 51; }
 }
@@ -42,23 +40,22 @@ require __DIR__ . '/../../includes/class-ordelist-print-stock.php';
 $fails = 0;
 function ck( $cond, $msg ) { global $fails; echo ( $cond ? 'ok   - ' : 'FAIL - ' ) . "$msg\n"; if ( ! $cond ) { $fails++; } }
 
-/** [ banner shown, emails sent, low_notified flag ] for the given saved settings. */
+/** [ banner shown, emails sent ] for the given saved settings. */
 function outcome( array $options ) {
-	global $saved, $mails, $flags;
+	global $saved, $mails;
 	$saved = $options;
 	$mails = array();
-	$flags = array();
 	ob_start();
 	ORDELIST_Print_Stock::low_banner();
 	$banner = ob_get_clean();
 	ORDELIST_Print_Stock::maybe_notify_low( 7, 25, 5 );
-	return array( false !== strpos( $banner, '51 print consumables' ), count( $mails ), $flags[7] ?? 0 );
+	return array( false !== strpos( $banner, '51 print consumables' ), count( $mails ) );
 }
 
-ck( array( true, 1, 1 ) === outcome( array() ), 'settings saved before the switches existed: banner and email stay on' );
-ck( array( false, 1, 1 ) === outcome( array( 'print_stock_banner_enabled' => 'no' ) ), 'banner off: email still sent' );
-ck( array( true, 0, 1 ) === outcome( array( 'print_stock_email_enabled' => 'no' ) ), 'email off: banner stays, the crossing is still recorded' );
-ck( array( false, 0, 1 ) === outcome( array( 'print_stock_banner_enabled' => 'no', 'print_stock_email_enabled' => 'no' ) ), 'both off: silent' );
+ck( array( true, 1 ) === outcome( array() ), 'settings saved before the switches existed: banner and email stay on' );
+ck( array( false, 1 ) === outcome( array( 'print_stock_banner_enabled' => 'no' ) ), 'banner off: email still sent' );
+ck( array( true, 0 ) === outcome( array( 'print_stock_email_enabled' => 'no' ) ), 'email off: banner stays' );
+ck( array( false, 0 ) === outcome( array( 'print_stock_banner_enabled' => 'no', 'print_stock_email_enabled' => 'no' ) ), 'both off: silent' );
 
 echo $fails ? "\n$fails FAILED\n" : "\nALL PASS\n";
 exit( $fails ? 1 : 0 );

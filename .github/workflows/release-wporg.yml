@@ -29,6 +29,8 @@ env:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -36,12 +38,14 @@ jobs:
       # WordPress.org serves whatever "Stable tag" points at, and the update notice quotes the plugin
       # header. A tag that disagrees with either would publish something nobody named.
       - name: Version agrees with the tag
+        id: version
         run: |
           VERSION="$(sed -n 's/^ \* Version:[[:space:]]*//p' order-list-enhancer.php | tr -d '[:space:]')"
           CONST="$(sed -n "s/.*ORDELIST_VERSION', '\([0-9.]*\)'.*/\1/p" order-list-enhancer.php | head -1)"
           STABLE="$(sed -n 's/^Stable tag:[[:space:]]*//p' readme.txt | tr -d '[:space:]')"
           TAG="${GITHUB_REF_NAME#v}"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "header=$VERSION constant=$CONST stable=$STABLE tag=$TAG"
           [ "$VERSION" = "$CONST" ] && [ "$VERSION" = "$STABLE" ] || { echo "::error::the three version places disagree"; exit 1; }
           case "$GITHUB_REF_TYPE" in
@@ -111,3 +115,4 @@ jobs:
           SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
           SLUG: ordelist
+          VERSION: ${{ needs.verify.outputs.version }} # a manual run has no tag to read it from
