@@ -72,8 +72,8 @@ class ORDELIST_Settings_Page {
 		wp_enqueue_style( 'ordelist-settings', ORDELIST_URL . 'assets/css/ole-settings.css', array(), ORDELIST_VERSION );
 		wp_enqueue_style( 'ordelist-datepicker', ORDELIST_URL . 'assets/css/ole-datepicker.css', array(), ORDELIST_VERSION );
 		wp_enqueue_script( 'ordelist-datepicker', ORDELIST_URL . 'assets/js/ole-datepicker.js', array( 'jquery', 'jquery-ui-datepicker' ), ORDELIST_VERSION, true );
-		wp_enqueue_script( 'ordelist-settings', ORDELIST_URL . 'assets/js/ole-settings.js', array( 'jquery', 'wp-color-picker', 'ordelist-datepicker' ), ORDELIST_VERSION, true );
-		wp_enqueue_script( 'wc-enhanced-select' );
+		wp_enqueue_script( 'ordelist-product-search', ORDELIST_URL . 'assets/js/ole-product-search.js', array( 'jquery', 'wc-enhanced-select' ), ORDELIST_VERSION, true );
+		wp_enqueue_script( 'ordelist-settings', ORDELIST_URL . 'assets/js/ole-settings.js', array( 'jquery', 'wp-color-picker', 'ordelist-datepicker', 'ordelist-product-search' ), ORDELIST_VERSION, true );
 		wp_enqueue_style( 'woocommerce_admin_styles' );
 		wp_localize_script(
 			'ordelist-settings',
@@ -104,6 +104,17 @@ class ORDELIST_Settings_Page {
 			return ( '' !== $size ? $size . ' - ' : '' ) . $parent;
 		}
 		return wp_strip_all_tags( $product->get_name() );
+	}
+
+	/** Поле пошуку товару в таблицях мапінгу. */
+	private static function product_select( $name, $id ) {
+		$product = $id ? wc_get_product( $id ) : null;
+		$label   = $product ? self::extra_product_label( $product ) : '';
+		?>
+		<select class="ole-psearch" name="<?php echo esc_attr( $name ); ?>[]" data-placeholder="<?php esc_attr_e( 'Search for a product…', 'ordelist' ); ?>" data-action="woocommerce_json_search_products_and_variations" data-size-first="1" style="width:100%">
+			<option value="<?php echo esc_attr( $product ? (string) $id : '' ); ?>" selected title="<?php echo esc_attr( $label ); ?>"><?php echo esc_html( $label ); ?></option>
+		</select>
+		<?php
 	}
 
 	/** Ліва навігація вкладок. $tabs = [ ['id'=>'orders','label'=>'…'], … ]. */
@@ -551,23 +562,10 @@ class ORDELIST_Settings_Page {
 						<th style="text-align:center;width:54%"><?php esc_html_e( 'Product', 'ordelist' ); ?></th>
 						<th style="width:1%"></th>
 					</tr></thead><tbody>
-					<?php
-					foreach ( $emap as $row ) :
-						$pid     = isset( $row['product'] ) ? (int) $row['product'] : 0;
-						$product = $pid ? wc_get_product( $pid ) : null;
-						?>
+					<?php foreach ( $emap as $row ) : ?>
 						<tr>
 							<td><input type="text" name="extra_match[]" value="<?php echo esc_attr( $row['match'] ); ?>" class="regular-text" placeholder="+ 500 г янтарна киселина" style="width:100%"/></td>
-							<td>
-								<select class="wc-product-search ole-extra-product" name="extra_product[]" data-placeholder="<?php esc_attr_e( 'Search for a product…', 'ordelist' ); ?>" data-action="woocommerce_json_search_products_and_variations" style="width:100%">
-									<?php if ( $product ) : ?>
-										<?php $plabel = self::extra_product_label( $product ); ?>
-										<option value="<?php echo esc_attr( $pid ); ?>" selected title="<?php echo esc_attr( $plabel ); ?>"><?php echo esc_html( $plabel ); ?></option>
-									<?php else : ?>
-										<option value="" selected></option>
-									<?php endif; ?>
-								</select>
-							</td>
+							<td><?php self::product_select( 'extra_product', (int) $row['product'] ); ?></td>
 							<td><button type="button" class="button ole-extra-remove">&times;</button></td>
 						</tr>
 					<?php endforeach; ?>
@@ -592,19 +590,6 @@ class ORDELIST_Settings_Page {
 							),
 						);
 					}
-					$csearch = static function ( $name, $id ) {
-						$product = $id ? wc_get_product( $id ) : null;
-						?>
-						<select class="wc-product-search ole-combo-product" name="<?php echo esc_attr( $name ); ?>[]" data-placeholder="<?php esc_attr_e( 'Search for a product…', 'ordelist' ); ?>" data-action="woocommerce_json_search_products_and_variations" style="width:100%">
-							<?php if ( $product ) : ?>
-								<?php $plabel = self::extra_product_label( $product ); ?>
-								<option value="<?php echo esc_attr( (string) $id ); ?>" selected title="<?php echo esc_attr( $plabel ); ?>"><?php echo esc_html( $plabel ); ?></option>
-							<?php else : ?>
-								<option value="" selected></option>
-							<?php endif; ?>
-						</select>
-						<?php
-					};
 					?>
 					<table class="widefat ole-combos" style="width:100%;max-width:1000px"><thead><tr>
 						<th style="text-align:center;width:33%"><?php esc_html_e( 'Combo product/variation sold', 'ordelist' ); ?></th>
@@ -615,9 +600,9 @@ class ORDELIST_Settings_Page {
 					</tr></thead><tbody>
 					<?php foreach ( $cmap as $row ) : ?>
 						<tr>
-							<td><?php $csearch( 'combo_combo', isset( $row['combo'] ) ? (int) $row['combo'] : 0 ); ?></td>
-							<td><?php $csearch( 'combo_base', isset( $row['base'] ) ? (int) $row['base'] : 0 ); ?></td>
-							<td><?php $csearch( 'combo_product', isset( $row['product'] ) ? (int) $row['product'] : 0 ); ?></td>
+							<td><?php self::product_select( 'combo_combo', (int) $row['combo'] ); ?></td>
+							<td><?php self::product_select( 'combo_base', (int) $row['base'] ); ?></td>
+							<td><?php self::product_select( 'combo_product', (int) $row['product'] ); ?></td>
 							<td><input type="number" name="combo_qty[]" min="1" max="99" step="1" value="<?php echo esc_attr( (string) ( isset( $row['qty'] ) ? (int) $row['qty'] : 1 ) ); ?>" style="width:100%"/></td>
 							<td><button type="button" class="button ole-combo-remove">&times;</button></td>
 						</tr>

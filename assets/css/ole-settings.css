@@ -68,7 +68,7 @@
 #ole-settings-form .ole-rules th:last-child,
 #ole-settings-form .ole-rules td:last-child { width: 1%; white-space: nowrap; }
 #ole-settings-form .ole-extras td input[type=text],
-#ole-settings-form .ole-extras td .wc-product-search,
+#ole-settings-form .ole-extras td .ole-psearch,
 #ole-settings-form .ole-extras td .select2-container { width: 100% !important; }
 
 @media screen and (max-width: 782px) {
