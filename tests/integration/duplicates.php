@@ -65,10 +65,17 @@ it( 'cancelled orders count, trashed ones do not', function () {
 	same( array( $live, $cancelled ), $ids, 'marked orders' );
 } );
 
-if ( 'hpos' === $storage ) {
-	it( 'a basket nobody ordered is not an order', function () {
-		customer_order( '0888123456', 'A B', 2 );
-		customer_order( '0888123456', 'A B', 1, 'checkout-draft' );
-		same( array(), duplicates()['map'], 'marked orders' );
-	} );
-}
+it( 'a basket nobody ordered is not an order', function () {
+	customer_order( '0888123456', 'A B', 2 );
+	customer_order( '0888123456', 'A B', 1, 'checkout-draft' );
+	same( array(), duplicates()['map'], 'marked orders' );
+} );
+
+it( 'the shipping phone stands in when there is no billing phone', function () {
+	$one = customer_order( '0888123456', 'A B', 40 );
+	$two = order( array(), array( 'billing_phone' => '', 'shipping_phone' => '+359888123456', 'status' => 'completed' ) )->get_id();
+	customer_order( '', 'C D', 20 );
+	$ids = array_keys( duplicates()['map'] );
+	sort( $ids );
+	same( array( $one, $two ), $ids, 'marked orders' );
+} );
