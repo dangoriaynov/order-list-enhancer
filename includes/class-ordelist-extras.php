@@ -104,6 +104,8 @@ class ORDELIST_Extras {
 			$orig_subtotal = (float) $item->get_subtotal();
 			$orig_taxes    = $item->get_taxes();
 			$moved_price   = 0.0;
+			// The add-on's price is before the coupon; it takes its share of the discount along.
+			$paid_share    = $orig_subtotal > 0 ? (float) $item->get_total() / $orig_subtotal : 1.0;
 
 			foreach ( $addons as $idx => $a ) {
 				$pid = ORDELIST_Extras_Matcher::match( $index, $a['label'] );
@@ -112,23 +114,28 @@ class ORDELIST_Extras {
 					continue;
 				}
 				$price      = (float) $a['price'];
+				$left       = (float) $item->get_subtotal();
+				if ( $price > $left + 0.005 ) {
+					$keep_pao[] = $pao[ $idx ]; // dearer than its own line: moving it would leave a negative one
+					continue;
+				}
+				$paid       = min( (float) $item->get_total(), 1.0 === $paid_share ? $price : round( $price * $paid_share, wc_get_price_decimals() ) );
 				$qty        = ORDELIST_Extras_Matcher::parse_qty( $a['label'] );
 				$line_taxes = ( $orig_subtotal > 0 )
 					? ORDELIST_Extras_Matcher::scale_taxes( $orig_taxes, $price / $orig_subtotal )
 					: null;
-				$new_id     = self::add_product_line( $order, $pid, $price, array(
+				$new_id     = self::add_product_line( $order, $pid, $paid, array(
 					'source'   => 'pa',
 					'label'    => $a['label'],
 					'price'    => $price,
 					'src_item' => $item_id,
-				), $qty, $line_taxes );
+				), $qty, $line_taxes, $price );
 				if ( 0 === $new_id ) {
 					$keep_pao[] = $pao[ $idx ];
 					continue;
 				}
-				// Reduce parent line by the add-on price.
-				$item->set_subtotal( (float) $item->get_subtotal() - $price );
-				$item->set_total( (float) $item->get_total() - $price );
+				$item->set_subtotal( max( 0.0, $left - $price ) );
+				$item->set_total( (float) $item->get_total() - $paid );
 				$moved_price += $price;
 				$drop_label[ $a['field'] ][] = $a['label'];
 				$moved[] = array( 'label' => $a['label'], 'price' => $price, 'item' => $new_id );

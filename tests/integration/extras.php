@@ -102,6 +102,35 @@ it( 'the tax moves with the extra and its sum stays the same', function () {
 	same( array( '1.50', '0.50' ), $taxes, 'tax per line' );
 } );
 
+it( 'an extra takes its share of the coupon along', function () {
+	$sold  = product( 'Sold' );
+	$extra = product( 'Extra' );
+	map_extra( '+ kit', $extra->get_id() );
+	$order = order_with_addons( $sold, 10, array( '+ kit' => 4 ) );
+	$item  = current( $order->get_items() );
+	$item->set_total( 5 );
+	$item->save();
+	$order->calculate_totals( false );
+	$order = place( $order );
+	same( array( array( $sold->get_id(), 1, '3.00' ), array( $extra->get_id(), 1, '2.00' ) ), lines( $order ), 'lines' );
+	same( array( 6.0, 4.0 ), array_map( function ( $line ) { return (float) $line->get_subtotal(); }, array_values( $order->get_items() ) ), 'before the discount' );
+	same( '5.00', $order->get_total(), 'order total' );
+} );
+
+it( 'a line the coupon made free stays free, and never goes below zero', function () {
+	$sold  = product( 'Sold' );
+	$extra = product( 'Extra' );
+	map_extra( '+ kit', $extra->get_id() );
+	$order = order_with_addons( $sold, 10, array( '+ kit' => 4 ) );
+	$item  = current( $order->get_items() );
+	$item->set_total( 0 );
+	$item->save();
+	same( array( array( $sold->get_id(), 1, '0.00' ), array( $extra->get_id(), 1, '0.00' ) ), lines( place( $order ) ), 'free line' );
+
+	$order = place( order_with_addons( $sold, 3, array( '+ kit' => 4 ) ) );
+	same( array( array( $sold->get_id(), 1, '3.00' ) ), lines( $order ), 'an extra dearer than its line' );
+} );
+
 it( 'an extra whose product is gone stays as it was sold', function () {
 	$sold = product( 'Sold' );
 	map_extra( '+ kit', 999999999 );
