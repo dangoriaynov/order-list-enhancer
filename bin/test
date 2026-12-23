@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# bin/test                   everything
+# bin/test unit              the standalone scripts (php, node)
+# bin/test integration [x]   the real WooCommerce in Docker; x picks tests by name
+set -uo pipefail
+cd "$(dirname "$0")/.."
+WC_VERSION="${WC_VERSION:-10.4.3}"
+
+unit() {
+  local failed=0 count=0 f out
+  for f in tests/*/test-*; do
+    count=$((count + 1))
+    case "$f" in *.php) out=$(php "$f" 2>&1) ;; *) out=$(node "$f" 2>&1) ;; esac || {
+      failed=$((failed + 1))
+      printf -- '--- %s\n%s\n' "$f" "$(grep -v '^ok ' <<<"$out")"
+    }
+  done
+  echo "unit: $count files, $failed failed"
+  [ "$count" -gt 0 ] && [ "$failed" -eq 0 ]
+}
+
+integration() {
+  local cache=tests/wp/.cache compose=(docker compose -f tests/wp/compose.yml) status=0
+  if ! grep -qs "Version: $WC_VERSION$" "$cache/woocommerce/woocommerce.php"; then
+    rm -rf "$cache" && mkdir -p "$cache"
+    curl -fsSL -o "$cache/wc.zip" "https://github.com/woocommerce/woocommerce/releases/download/$WC_VERSION/woocommerce.zip" || return 1
+    unzip -q "$cache/wc.zip" -d "$cache" && rm "$cache/wc.zip"
+  fi
+  "${compose[@]}" run --rm --quiet-pull wp "$@" || status=1
+  "${compose[@]}" down -v >/dev/null 2>&1
+  return $status
+}
+
+case "${1:-all}" in
+  unit) unit ;;
+  integration) shift; integration "$@" ;;
+  all) status=0; unit || status=1; integration || status=1; exit $status ;;
+  *) sed -n '2,4s/^# //p' "$0"; exit 2 ;;
+esac
