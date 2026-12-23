@@ -180,3 +180,32 @@ it( 'a correction on the stock page keeps what orders took meanwhile', function 
 	$answer = ajax( 'ordelist_ps_set_stock', 'ordelist_ps', array( 'id' => $sticker, 'stock' => '7' ) );
 	same( 7, $answer['data']['stock'], 'a page that does not say what it showed sets the number' );
 } );
+
+it( 'a sheet set or added low on the stock page is reported, as a sticker is', function () {
+	as_shop_manager();
+	settings( array( 'print_stock_threshold_instruction' => 5 ) );
+	$sheet = ORDELIST_Print_Stock_Store::create_sheet( 'Sheet Z', array(), 50 );
+	$save  = function ( $id, $name, $stock, $was ) {
+		ajax( 'ordelist_ps_save_sheet', 'ordelist_ps', array( 'id' => $id, 'name' => $name, 'stock' => $stock, 'was' => $was ) );
+	};
+
+	$save( $sheet, 'Sheet Z', '3', '50' );
+	same( 1, count( Shop_Tests::$mails ), 'mails after setting 3' );
+	contains( '"Sheet Z" - 3', Shop_Tests::$mails[0]['message'], 'mail' );
+	$save( $sheet, 'Renamed', '3', '3' );
+	same( 1, count( Shop_Tests::$mails ), 'mails after a rename' );
+	$save( 0, 'New sheet', '2', '0' );
+	same( 2, count( Shop_Tests::$mails ), 'mails after adding a low one' );
+	$save( 0, 'Full sheet', '60', '0' );
+	same( 2, count( Shop_Tests::$mails ), 'mails after adding a full one' );
+} );
+
+it( 'saving a sheet that was deleted meanwhile is refused', function () {
+	global $wpdb;
+	as_shop_manager();
+	$sheet = ORDELIST_Print_Stock_Store::create_sheet( 'Gone', array(), 50 );
+	ORDELIST_Print_Stock_Store::delete_sheet( $sheet );
+	$answer = ajax( 'ordelist_ps_save_sheet', 'ordelist_ps', array( 'id' => $sheet, 'name' => 'Gone', 'products' => array( product()->get_id() ), 'stock' => '40', 'was' => '50' ) );
+	same( false, $answer['success'], 'answer' );
+	same( '0', $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE consumable_id = %d', ORDELIST_Print_Stock_Store::table_link(), $sheet ) ), 'links left behind' );
+} );
