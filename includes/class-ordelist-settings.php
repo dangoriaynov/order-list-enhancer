@@ -55,6 +55,8 @@ class ORDELIST_Settings {
 			'print_stock_enabled'                => 'no',  // track printed stickers + instruction sheets
 			'print_stock_threshold_sticker'      => 20,    // low threshold for stickers
 			'print_stock_threshold_instruction'  => 5,     // low threshold for instruction sheets
+			'print_stock_banner_enabled'         => 'yes', // admin banner while anything is low
+			'print_stock_email_enabled'          => 'yes', // email when an item drops to its threshold
 			'warranty_enabled'                   => 'no',  // партії з термінами придатності + сповіщення
 			'warranty_days'                      => 30,    // вікно попередження, днів
 			'forecast_enabled'                   => 'no',  // сторінка планування закупівлі

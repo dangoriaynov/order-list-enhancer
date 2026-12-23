@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# The shipped .mo must hold exactly what the .po says (same comparison as release-wporg.yml).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+PO=languages/ordelist-bg_BG.po
+MO=languages/ordelist-bg_BG.mo
+# POT-Creation-Date is a timestamp, not a translation.
+norm() { msgunfmt "$1" | msgattrib --translated --no-wrap | grep -v '^"POT-Creation'; }
+
+FRESH="$(mktemp)"
+msgfmt -o "$FRESH" "$PO"
+diff -u <(norm "$MO") <(norm "$FRESH") || { echo "$MO does not match $PO - recompile it" >&2; exit 1; }
+echo "the .mo matches the .po"

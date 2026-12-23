@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Ordelist 1.0.77\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 08:08+0000\n"
+"POT-Creation-Date: 2026-12-23 15:27+0000\n"
 "Language: bg_BG\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -127,7 +127,7 @@ msgstr "Екстра «%s» е преместена на собствен ред
 #: includes/class-ordelist-forecast-admin.php:28
 #: includes/class-ordelist-forecast-admin.php:29
 #: includes/class-ordelist-forecast-admin.php:190
-#: includes/class-ordelist-settings-page.php:683
+#: includes/class-ordelist-settings-page.php:691
 msgid "Purchase planning"
 msgstr "Планиране на закупките"
 
@@ -496,7 +496,7 @@ msgid "How many printed copies to add?"
 msgstr "Колко отпечатани копия да добавя?"
 
 #: includes/class-ordelist-print-stock-admin.php:65
-#: includes/class-ordelist-print-stock.php:204
+#: includes/class-ordelist-print-stock.php:207
 msgid "Instruction"
 msgstr "Инструкция"
 
@@ -593,30 +593,30 @@ msgstr "Търсене на продукти…"
 msgid "New sheet name"
 msgstr "Име на нова листовка"
 
-#: includes/class-ordelist-print-stock.php:200
+#: includes/class-ordelist-print-stock.php:203
 msgid "OLE - time to print more consumables"
 msgstr "OLE - време е за печат на консумативи"
 
-#: includes/class-ordelist-print-stock.php:201
+#: includes/class-ordelist-print-stock.php:204
 msgid "These items dropped to their low threshold:"
 msgstr "Тези артикули достигнаха ниския си праг:"
 
-#: includes/class-ordelist-print-stock.php:205
+#: includes/class-ordelist-print-stock.php:208
 msgid "Sticker"
 msgstr "Стикер"
 
 #. translators: 1: type, 2: name, 3: remaining stock.
-#: includes/class-ordelist-print-stock.php:207
+#: includes/class-ordelist-print-stock.php:210
 #, php-format
 msgid "%1$s \"%2$s\" - %3$d left"
 msgstr "%1$s „%2$s“ - остават %3$d"
 
-#: includes/class-ordelist-print-stock.php:236
-#: includes/class-ordelist-print-stock.php:266
+#: includes/class-ordelist-print-stock.php:239
+#: includes/class-ordelist-print-stock.php:269
 msgid "Sticker stock"
 msgstr "Наличност стикери"
 
-#: includes/class-ordelist-print-stock.php:238
+#: includes/class-ordelist-print-stock.php:241
 msgid ""
 "Printed stickers on hand for this product. Decreases by the quantity "
 "ordered. Leave blank to not track."
@@ -625,18 +625,18 @@ msgstr ""
 "Оставете празно, за да не се проследява."
 
 #. translators: %d: number of low items.
-#: includes/class-ordelist-print-stock.php:308
+#: includes/class-ordelist-print-stock.php:314
 #, php-format
 msgid "%d print consumable is low - time to print more."
 msgid_plural "%d print consumables are low - time to print more."
 msgstr[0] "%d консуматив за печат е на изчерпване - време е за печат."
 msgstr[1] "%d консуматива за печат са на изчерпване - време е за печат."
 
-#: includes/class-ordelist-print-stock.php:310
+#: includes/class-ordelist-print-stock.php:316
 msgid "Open stock"
 msgstr "Отвори наличностите"
 
-#: includes/class-ordelist-print-stock.php:315
+#: includes/class-ordelist-print-stock.php:321
 msgid "Print"
 msgstr "Печат"
 
@@ -1262,21 +1262,37 @@ msgstr ""
 "или извън диапазона стойности се ограничават при запазване."
 
 #: includes/class-ordelist-settings-page.php:655
+msgid "Low-stock banner"
+msgstr "Банер при ниска наличност"
+
+#: includes/class-ordelist-settings-page.php:656
+msgid "Show the \"time to print\" banner in the admin while anything is low."
+msgstr "Показвай банера „време е за печат“ в администрацията, докато има консумативи на изчерпване."
+
+#: includes/class-ordelist-settings-page.php:659
+msgid "Low-stock email"
+msgstr "Имейл при ниска наличност"
+
+#: includes/class-ordelist-settings-page.php:660
+msgid "Email the site administrator when an item drops to its low threshold."
+msgstr "Изпращай имейл до администратора на сайта, когато артикул достигне ниския си праг."
+
+#: includes/class-ordelist-settings-page.php:663
 msgid "Stock page"
 msgstr "Страница с наличности"
 
-#: includes/class-ordelist-settings-page.php:656
+#: includes/class-ordelist-settings-page.php:664
 msgid "Open consumables stock"
 msgstr "Отвори наличностите"
 
-#: includes/class-ordelist-settings-page.php:663
+#: includes/class-ordelist-settings-page.php:671
 #: includes/class-ordelist-warranty-admin.php:24
 #: includes/class-ordelist-warranty-admin.php:25
 #: includes/class-ordelist-warranty-admin.php:200
 msgid "Warranty dates"
 msgstr "Срокове на годност"
 
-#: includes/class-ordelist-settings-page.php:664
+#: includes/class-ordelist-settings-page.php:672
 msgid ""
 "Track stock batches with their \"valid until\" dates, auto-consume the "
 "oldest batch as orders come in, and get an email + admin banner before dates "
@@ -1285,11 +1301,11 @@ msgstr ""
 "Следи партиди стока с дата „валидно до“, изписва автоматично най-старата "
 "партида при нова поръчка и предупреждава с имейл + банер преди датата."
 
-#: includes/class-ordelist-settings-page.php:670
+#: includes/class-ordelist-settings-page.php:678
 msgid "Warn ahead, days"
 msgstr "Предупреждение, дни"
 
-#: includes/class-ordelist-settings-page.php:672
+#: includes/class-ordelist-settings-page.php:680
 msgid ""
 "Email + banner when a batch is within this many days of its date. Allowed "
 "range 1-365, default 30; empty or out-of-range values are clamped when "
@@ -1299,16 +1315,16 @@ msgstr ""
 "диапазон 1-365, по подразбиране 30; празни или извън диапазона стойности се "
 "ограничават при запис."
 
-#: includes/class-ordelist-settings-page.php:675
+#: includes/class-ordelist-settings-page.php:683
 msgid "Batches page"
 msgstr "Страница с партиди"
 
-#: includes/class-ordelist-settings-page.php:676
+#: includes/class-ordelist-settings-page.php:684
 #: includes/class-ordelist-warranty.php:247
 msgid "Open warranty dates"
 msgstr "Отвори сроковете на годност"
 
-#: includes/class-ordelist-settings-page.php:684
+#: includes/class-ordelist-settings-page.php:692
 msgid ""
 "Multi-year sales chart with a purchase recommendation for a chosen period. "
 "Uses WooCommerce sales history; subtracts warranty-batch stock when batches "
@@ -1318,11 +1334,11 @@ msgstr ""
 "период. Използва историята на продажбите на WooCommerce; приспада "
 "наличността от партидите, когато се водят."
 
-#: includes/class-ordelist-settings-page.php:690
+#: includes/class-ordelist-settings-page.php:698
 msgid "Safety margin, %"
 msgstr "Резерв за сигурност, %"
 
-#: includes/class-ordelist-settings-page.php:692
+#: includes/class-ordelist-settings-page.php:700
 msgid ""
 "Added on top of the forecast. Allowed range 0-100, default 20; empty or out-"
 "of-range values are clamped when saving. Adjustable on the page per "
@@ -1332,19 +1348,19 @@ msgstr ""
 "празни или извън диапазона стойности се ограничават при запис. Може да се "
 "променя на страницата при всяко изчисление."
 
-#: includes/class-ordelist-settings-page.php:695
+#: includes/class-ordelist-settings-page.php:703
 msgid "Planning page"
 msgstr "Страница за планиране"
 
-#: includes/class-ordelist-settings-page.php:696
+#: includes/class-ordelist-settings-page.php:704
 msgid "Open purchase planning"
 msgstr "Отвори планирането на закупките"
 
-#: includes/class-ordelist-settings-page.php:705
+#: includes/class-ordelist-settings-page.php:713
 msgid "Phone numbers"
 msgstr "Телефонни номера"
 
-#: includes/class-ordelist-settings-page.php:706
+#: includes/class-ordelist-settings-page.php:714
 msgid ""
 "Tidy phone numbers for display (leading 00 → +, add country code when "
 "missing). Never changes the database."
@@ -1352,11 +1368,11 @@ msgstr ""
 "Подрежда телефонните номера за показване (водещо 00 → +, добавя код на "
 "държавата, ако липсва). Никога не променя базата данни."
 
-#: includes/class-ordelist-settings-page.php:712
+#: includes/class-ordelist-settings-page.php:720
 msgid "Default country code"
 msgstr "Код на държавата по подразбиране"
 
-#: includes/class-ordelist-settings-page.php:714
+#: includes/class-ordelist-settings-page.php:722
 msgid ""
 "Digits only, e.g. 359 - anything else is stripped when saving. Added to "
 "numbers that have no country code."

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Ordelist - Order List Enhancer for WooCommerce\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 08:08+0000\n"
+"POT-Creation-Date: 2026-12-23 15:27+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -129,7 +129,7 @@ msgstr ""
 #: includes/class-ordelist-forecast-admin.php:28
 #: includes/class-ordelist-forecast-admin.php:29
 #: includes/class-ordelist-forecast-admin.php:190
-#: includes/class-ordelist-settings-page.php:683
+#: includes/class-ordelist-settings-page.php:691
 msgid "Purchase planning"
 msgstr ""
 
@@ -487,7 +487,7 @@ msgid "How many printed copies to add?"
 msgstr ""
 
 #: includes/class-ordelist-print-stock-admin.php:65
-#: includes/class-ordelist-print-stock.php:204
+#: includes/class-ordelist-print-stock.php:207
 msgid "Instruction"
 msgstr ""
 
@@ -579,48 +579,48 @@ msgstr ""
 msgid "New sheet name"
 msgstr ""
 
-#: includes/class-ordelist-print-stock.php:200
+#: includes/class-ordelist-print-stock.php:203
 msgid "OLE - time to print more consumables"
 msgstr ""
 
-#: includes/class-ordelist-print-stock.php:201
+#: includes/class-ordelist-print-stock.php:204
 msgid "These items dropped to their low threshold:"
 msgstr ""
 
-#: includes/class-ordelist-print-stock.php:205
+#: includes/class-ordelist-print-stock.php:208
 msgid "Sticker"
 msgstr ""
 
 #. translators: 1: type, 2: name, 3: remaining stock.
-#: includes/class-ordelist-print-stock.php:207
+#: includes/class-ordelist-print-stock.php:210
 #, php-format
 msgid "%1$s \"%2$s\" - %3$d left"
 msgstr ""
 
-#: includes/class-ordelist-print-stock.php:236
-#: includes/class-ordelist-print-stock.php:266
+#: includes/class-ordelist-print-stock.php:239
+#: includes/class-ordelist-print-stock.php:269
 msgid "Sticker stock"
 msgstr ""
 
-#: includes/class-ordelist-print-stock.php:238
+#: includes/class-ordelist-print-stock.php:241
 msgid ""
 "Printed stickers on hand for this product. Decreases by the quantity "
 "ordered. Leave blank to not track."
 msgstr ""
 
 #. translators: %d: number of low items.
-#: includes/class-ordelist-print-stock.php:308
+#: includes/class-ordelist-print-stock.php:314
 #, php-format
 msgid "%d print consumable is low - time to print more."
 msgid_plural "%d print consumables are low - time to print more."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-ordelist-print-stock.php:310
+#: includes/class-ordelist-print-stock.php:316
 msgid "Open stock"
 msgstr ""
 
-#: includes/class-ordelist-print-stock.php:315
+#: includes/class-ordelist-print-stock.php:321
 msgid "Print"
 msgstr ""
 
@@ -1164,88 +1164,104 @@ msgid ""
 msgstr ""
 
 #: includes/class-ordelist-settings-page.php:655
-msgid "Stock page"
+msgid "Low-stock banner"
 msgstr ""
 
 #: includes/class-ordelist-settings-page.php:656
-msgid "Open consumables stock"
+msgid "Show the \"time to print\" banner in the admin while anything is low."
+msgstr ""
+
+#: includes/class-ordelist-settings-page.php:659
+msgid "Low-stock email"
+msgstr ""
+
+#: includes/class-ordelist-settings-page.php:660
+msgid "Email the site administrator when an item drops to its low threshold."
 msgstr ""
 
 #: includes/class-ordelist-settings-page.php:663
+msgid "Stock page"
+msgstr ""
+
+#: includes/class-ordelist-settings-page.php:664
+msgid "Open consumables stock"
+msgstr ""
+
+#: includes/class-ordelist-settings-page.php:671
 #: includes/class-ordelist-warranty-admin.php:24
 #: includes/class-ordelist-warranty-admin.php:25
 #: includes/class-ordelist-warranty-admin.php:200
 msgid "Warranty dates"
 msgstr ""
 
-#: includes/class-ordelist-settings-page.php:664
+#: includes/class-ordelist-settings-page.php:672
 msgid ""
 "Track stock batches with their \"valid until\" dates, auto-consume the "
 "oldest batch as orders come in, and get an email + admin banner before dates "
 "arrive."
 msgstr ""
 
-#: includes/class-ordelist-settings-page.php:670
+#: includes/class-ordelist-settings-page.php:678
 msgid "Warn ahead, days"
 msgstr ""
 
-#: includes/class-ordelist-settings-page.php:672
+#: includes/class-ordelist-settings-page.php:680
 msgid ""
 "Email + banner when a batch is within this many days of its date. Allowed "
 "range 1-365, default 30; empty or out-of-range values are clamped when "
 "saving."
 msgstr ""
 
-#: includes/class-ordelist-settings-page.php:675
+#: includes/class-ordelist-settings-page.php:683
 msgid "Batches page"
 msgstr ""
 
-#: includes/class-ordelist-settings-page.php:676
+#: includes/class-ordelist-settings-page.php:684
 #: includes/class-ordelist-warranty.php:247
 msgid "Open warranty dates"
 msgstr ""
 
-#: includes/class-ordelist-settings-page.php:684
+#: includes/class-ordelist-settings-page.php:692
 msgid ""
 "Multi-year sales chart with a purchase recommendation for a chosen period. "
 "Uses WooCommerce sales history; subtracts warranty-batch stock when batches "
 "are tracked."
 msgstr ""
 
-#: includes/class-ordelist-settings-page.php:690
+#: includes/class-ordelist-settings-page.php:698
 msgid "Safety margin, %"
 msgstr ""
 
-#: includes/class-ordelist-settings-page.php:692
+#: includes/class-ordelist-settings-page.php:700
 msgid ""
 "Added on top of the forecast. Allowed range 0-100, default 20; empty or out-"
 "of-range values are clamped when saving. Adjustable on the page per "
 "calculation."
 msgstr ""
 
-#: includes/class-ordelist-settings-page.php:695
+#: includes/class-ordelist-settings-page.php:703
 msgid "Planning page"
 msgstr ""
 
-#: includes/class-ordelist-settings-page.php:696
+#: includes/class-ordelist-settings-page.php:704
 msgid "Open purchase planning"
 msgstr ""
 
-#: includes/class-ordelist-settings-page.php:705
+#: includes/class-ordelist-settings-page.php:713
 msgid "Phone numbers"
 msgstr ""
 
-#: includes/class-ordelist-settings-page.php:706
+#: includes/class-ordelist-settings-page.php:714
 msgid ""
 "Tidy phone numbers for display (leading 00 → +, add country code when "
 "missing). Never changes the database."
 msgstr ""
 
-#: includes/class-ordelist-settings-page.php:712
+#: includes/class-ordelist-settings-page.php:720
 msgid "Default country code"
 msgstr ""
 
-#: includes/class-ordelist-settings-page.php:714
+#: includes/class-ordelist-settings-page.php:722
 msgid ""
 "Digits only, e.g. 359 - anything else is stripped when saving. Added to "
 "numbers that have no country code."
