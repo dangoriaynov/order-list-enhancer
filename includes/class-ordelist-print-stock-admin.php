@@ -117,13 +117,17 @@ class ORDELIST_Print_Stock_Admin extends ORDELIST_Admin_Page {
 		if ( '' === $name ) {
 			wp_send_json_error( array( 'message' => 'name_required' ), 400 );
 		}
-		if ( $id ) {
-			ORDELIST_Print_Stock_Store::update_sheet( $id, $name, $products, $stock, self::posted_was() );
-			$fresh = ORDELIST_Print_Stock_Store::get_consumable( $id );
-			$stock = $fresh ? (int) $fresh['stock'] : $stock;
-		} else {
-			$id = ORDELIST_Print_Stock_Store::create_sheet( $name, $products, $stock );
+		if ( $id && ! ORDELIST_Print_Stock_Store::get_consumable( $id ) ) {
+			wp_send_json_error( array( 'message' => 'not_found' ), 404 );
 		}
+		if ( $id ) {
+			$res   = ORDELIST_Print_Stock_Store::update_sheet( $id, $name, $products, $stock, self::posted_was() );
+			$stock = $res['after'];
+		} else {
+			$id  = ORDELIST_Print_Stock_Store::create_sheet( $name, $products, $stock );
+			$res = array( 'before' => PHP_INT_MAX, 'after' => $stock ); // a new sheet that is already low is reported once, as a sticker is
+		}
+		ORDELIST_Print_Stock::maybe_notify_low( $id, $res['before'], $res['after'] );
 		wp_send_json_success( array( 'id' => $id, 'name' => $name, 'stock' => $stock ) );
 	}
 

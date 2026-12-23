@@ -215,6 +215,7 @@ class ORDELIST_Print_Stock_Store {
 		return $id;
 	}
 
+	/** @return array as correct_stock() */
 	public static function update_sheet( $id, $name, $product_ids, $stock, $was = null ) {
 		global $wpdb;
 		$wpdb->update(
@@ -224,8 +225,8 @@ class ORDELIST_Print_Stock_Store {
 			array( '%s', '%s' ),
 			array( '%d', '%s' )
 		);
-		self::correct_stock( (int) $id, $stock, $was );
 		self::set_sheet_products( (int) $id, $product_ids );
+		return self::correct_stock( (int) $id, $stock, $was );
 	}
 
 	public static function delete_sheet( $id ) {
