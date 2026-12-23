@@ -71,6 +71,11 @@ class ORDELIST_Warranty {
 
 	/** Єдина точка: приводить партії у відповідність до стану замовлення (ідемпотентно). */
 	public static function reconcile( WC_Order $order ) {
+		ORDELIST_Order_Lock::run( $order->get_id(), array( __CLASS__, 'reconcile_locked' ) );
+	}
+
+	/** @internal */
+	public static function reconcile_locked( WC_Order $order ) {
 		$live  = ORDELIST_Print_Stock_Calc::is_live( $order->get_status() ); // той самий словник «живих» статусів
 		$state = (string) $order->get_meta( self::STATE_META );
 

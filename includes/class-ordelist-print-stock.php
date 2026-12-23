@@ -93,14 +93,24 @@ class ORDELIST_Print_Stock {
 
 	/** Єдина точка: приводить облік у відповідність до стану замовлення. */
 	public static function reconcile( WC_Order $order ) {
+		$crossed = ORDELIST_Order_Lock::run( $order->get_id(), array( __CLASS__, 'reconcile_locked' ) );
+		if ( $crossed ) {
+			self::send_low_email( $crossed ); // after the lock: a slow mail server must not hold it
+		}
+	}
+
+	/** @internal @return array consumables that fell to their threshold */
+	public static function reconcile_locked( WC_Order $order ) {
 		$live  = ORDELIST_Print_Stock_Calc::is_live( $order->get_status() );
 		$state = (string) $order->get_meta( self::STATE_META );
 
 		if ( $live && 'consumed' !== $state ) {
-			self::consume( $order );
-		} elseif ( ! $live && 'consumed' === $state ) {
+			return self::consume( $order );
+		}
+		if ( ! $live && 'consumed' === $state ) {
 			self::restore( $order );
 		}
+		return array();
 	}
 
 	private static function consume( WC_Order $order ) {
@@ -109,7 +119,7 @@ class ORDELIST_Print_Stock {
 		if ( ORDELIST_Print_Stock_Store::is_consumed( $order->get_id() ) ) {
 			$order->update_meta_data( self::STATE_META, 'consumed' );
 			$order->save();
-			return;
+			return array();
 		}
 
 		$config = self::build_config();
@@ -117,7 +127,7 @@ class ORDELIST_Print_Stock {
 		if ( empty( $deltas ) ) {
 			$order->update_meta_data( self::STATE_META, 'consumed' );
 			$order->save();
-			return;
+			return array();
 		}
 		$order_id = $order->get_id();
 		$depleted = array();
@@ -143,10 +153,7 @@ class ORDELIST_Print_Stock {
 			$order->update_meta_data( self::DEPLETED_META, $depleted );
 		}
 		$order->save();
-
-		if ( $crossed ) {
-			self::send_low_email( $crossed );
-		}
+		return $crossed;
 	}
 
 	private static function restore( WC_Order $order ) {
