@@ -22,6 +22,8 @@ ck( OC.parseAmount( '1\u00a0234,50 лв.', { decimal: ',', thousand: ' ' } ) ===
 ck( OC.parseAmount( '$1,234.50', { decimal: '.', thousand: ',' } ) === 1234.5, 'comma-thousand, dot-decimal' );
 ck( OC.parseAmount( '1.234,50 лв.', { decimal: ',', thousand: '.' } ) === 1234.5, 'dot-thousand, comma-decimal' );
 ck( OC.parseAmount( '49,00 лв.', { decimal: ',', thousand: ' ' } ) === 49, 'plain comma-decimal' );
+ck( OC.parseAmount( 'Bs.1,234.50', { decimal: '.', thousand: ',' } ) === 1234.5, 'currency with a dot before the number' );
+ck( OC.parseAmount( '-Rs. 12,50', { decimal: ',', thousand: ' ' } ) === -12.5, 'the same, negative' );
 ck( OC.parseAmount( '120', { decimal: ',', thousand: ' ' } ) === 120, 'integer only' );
 ck( OC.parseAmount( 'abc', { decimal: ',', thousand: ' ' } ) === null, 'non-numeric -> null' );
 

@@ -235,7 +235,8 @@ class ORDELIST_Plugin {
 			$built = ORDELIST_Duplicates::build( $opts );
 			$group = $built['groups'][ $built['map'][ $order_id ]['g'] ?? 0 ] ?? null;
 		}
-		if ( ! $shipping && ! $total_color && ! array_filter( $copy ) && ! $group ) {
+		$phones = ORDELIST_Settings::is_yes( $opts, 'normalize_phone' );
+		if ( ! $shipping && ! $total_color && ! array_filter( $copy ) && ! $group && ! $phones ) {
 			return null;
 		}
 

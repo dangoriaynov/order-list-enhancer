@@ -223,6 +223,12 @@ class ORDELIST_Settings {
 		return $opts;
 	}
 
+	/** Код країни там, де без нього номерів не порівняти. */
+	public static function country_code() {
+		$cc = self::get()['phone_cc'];
+		return '' !== $cc ? $cc : '359';
+	}
+
 	public static function is_yes( $opts, $key ) {
 		return isset( $opts[ $key ] ) && 'yes' === $opts[ $key ];
 	}

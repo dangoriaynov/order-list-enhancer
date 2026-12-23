@@ -9,7 +9,7 @@
 		var s = String( text == null ? '' : text ).replace( /\u00a0/g, ' ' ); // normalize nbsp -> space
 		if ( tho ) { s = s.split( tho ).join( '' ); }
 		if ( dec && dec !== '.' ) { s = s.split( dec ).join( '.' ); }
-		s = s.replace( /[^0-9.\-]/g, '' );
+		s = s.replace( /[^0-9.\-]/g, '' ).replace( /^(-?)\.+/, '$1' ); // a dot left of the digits is the currency's: "Bs.", "Rs."
 		if ( s === '' || s === '-' || s === '.' ) { return null; }
 		var f = parseFloat( s );
 		return isNaN( f ) ? null : f;

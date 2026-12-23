@@ -52,7 +52,7 @@ foreach ( $list_features as $feature => $value ) {
 	} );
 }
 
-foreach ( array( 'ship_color_edit', 'total_color_enabled', 'copy_name', 'copy_phone', 'copy_total' ) as $feature ) {
+foreach ( array( 'ship_color_edit', 'total_color_enabled', 'copy_name', 'copy_phone', 'copy_total', 'normalize_phone' ) as $feature ) {
 	it( "the order screen works with $feature alone", function () use ( $feature ) {
 		$data = screen_data( array_merge( NOTHING_ON, array( $feature => 'yes' ) ), array( 'action' => 'edit' ) );
 		same( 'edit', $data['context'] ?? null, 'loaded for' );

@@ -27,7 +27,7 @@ class ORDELIST_Duplicates {
 		$win_days = (int) apply_filters( 'ordelist_duplicate_window_days', $win_days );
 
 		// The language is in the key because the result carries translated labels.
-		$key  = md5( (string) wp_json_encode( array( $opts['match_mode'] ?? '', (int) $opts['scan_limit'], $win_days, self::hpos(), determine_locale(), wp_timezone_string(), ORDELIST_VERSION ) ) );
+		$key  = md5( (string) wp_json_encode( array( $opts['match_mode'] ?? '', (int) $opts['scan_limit'], $win_days, self::hpos(), ORDELIST_Settings::country_code(), determine_locale(), wp_timezone_string(), ORDELIST_VERSION ) ) );
 		$kept = get_transient( self::CACHE );
 		if ( is_array( $kept ) && $key === ( $kept['key'] ?? '' ) ) {
 			return $kept['built'];
@@ -141,10 +141,11 @@ class ORDELIST_Duplicates {
 	}
 
 	/** По какво поръчката се свързва с други: видът (p, n, c) и стойността; '' = няма по какво. */
-	private static function key( $r, $mode ) {
+	private static function key( $r, $mode, $cc ) {
 		$raw    = ! empty( $r['b_phone'] ) ? $r['b_phone'] : ( $r['s_phone'] ?? '' );
 		$digits = preg_replace( '/\D+/', '', (string) $raw );
-		$phone  = strlen( $digits ) >= 9 ? substr( $digits, -9 ) : '';
+		// С кода на държавата: стационарният номер е 8 цифри и последните 9 зависят от това как е въведен.
+		$phone  = strlen( $digits ) >= 9 ? substr( preg_replace( '/\D+/', '', ORDELIST_Phone::normalize( $raw, $cc ) ), -9 ) : '';
 		$name   = self::norm( self::name_of( $r ) );
 		if ( mb_strlen( $name ) < 4 ) {
 			$name = '';
@@ -217,12 +218,13 @@ class ORDELIST_Duplicates {
 		}
 
 		$orders = array();
+		$cc     = ORDELIST_Settings::country_code();
 		foreach ( (array) $rows as $r ) {
 			$id = (int) $r['id'];
 			if ( ! $id ) {
 				continue;
 			}
-			$key = self::key( $r, $opts['match_mode'] ?? 'phone' );
+			$key = self::key( $r, $opts['match_mode'] ?? 'phone', $cc );
 			if ( '' === $key ) {
 				continue;
 			}

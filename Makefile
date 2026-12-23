@@ -13,11 +13,11 @@ version:
 	[ -n "$$v" ] && [ "$$v" = "$$c" ] && [ "$$v" = "$$s" ] && grep -qF "= $$v =" readme.txt
 
 js:
-	@set -e; for f in $$(ls tests/*/*.cjs tests/*/*.js | grep -v '/lib/'); do echo "--- $$f"; node "$$f"; done
+	@set -e; for f in tests/*/test-*js; do echo "--- $$f"; node "$$f"; done
 
 php:
 	@$(DOCKER_RUN) sh -ec 'for f in $$(find . -name "*.php" -not -path "./dist/*"); do php -l "$$f" >/dev/null; done; \
-	  for f in $$(ls tests/*/*.php | grep -v /it-); do echo "--- $$f"; php "$$f"; done'
+	  for f in tests/*/test-*.php; do echo "--- $$f"; php "$$f"; done'
 
 i18n:
 	@$(DOCKER_RUN) bash -ec 'apt-get update -qq; apt-get install -y -qq gettext >/dev/null 2>&1; bash bin/make-pot --check; bash bin/check-mo'
