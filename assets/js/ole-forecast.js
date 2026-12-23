@@ -52,10 +52,7 @@
 
 	function todayYMD() { return ORDELIST_FC.today; }
 	function curYear() { return todayYMD().slice( 0, 4 ); }
-	function mmddOf( ymd ) {
-		var k = ( ymd || '' ).slice( 5 );
-		return ( '02-29' === k ) ? '02-28' : k;
-	}
+	var mmddOf = C.mmddOf;
 	function addDays( ymd, days ) {
 		var d = new Date( ymd + 'T00:00:00Z' );
 		d.setUTCDate( d.getUTCDate() + days );
@@ -64,11 +61,6 @@
 	function fmt( n, unit ) {
 		var v = ( 'kg' === unit ) ? ( Math.round( n * 10 ) / 10 ) : Math.round( n );
 		return v + ' ' + ORDELIST_FC.i18n[ unit ];
-	}
-	function weightsMap() {
-		var w = {};
-		for ( var i = 0; i < state.data.variations.length; i++ ) { w[ state.data.variations[ i ].id ] = state.data.variations[ i ].weight_kg; }
-		return w;
 	}
 	function series() { return C.unitSeries( state.data.variations, state.target, state.unit ); }
 	// Поточний коефіцієнт: авто (поле оновлюється) або ручне значення з поля.
@@ -305,130 +297,77 @@
 		var p = period();
 		renderTotals( p );
 		renderVariations( p );
-		// Підсвітка відрізка на графіку; перехід через Новий рік - двома сегментами.
-		if ( p ) {
-			var si = MMDD.indexOf( p.startMMDD );
-			var ei = MMDD.indexOf( p.endMMDD );
-			state.highlight = ( ei < si ) ? [ [ si, 364 ], [ 0, ei ] ] : [ [ si, ei ] ];
-		} else {
-			state.highlight = null;
-		}
+		state.highlight = p ? sliceOf( p ) : null;
 		var s = series();
 		var ci = state.refYear ? coefValue( s ) : null;
 		if ( ci ) { refreshProjection( s, ci.coef ); }
 		if ( state.chart ) { state.chart.update( 'none' ); }
-		var $out = $( '.ole-fc-result' );
-		if ( ! p || ! state.refYear ) { $out.attr( 'hidden', true ); return; }
+		if ( p && ci ) { renderResult( p, s, ci ); }
+		else { $( '.ole-fc-result' ).attr( 'hidden', true ); }
+	}
 
-		var coef = ci.coef;
-		var auto = ci.auto;
-		if ( ! $( '.ole-fc-margin' ).val() ) { $( '.ole-fc-margin' ).val( ORDELIST_FC.margin ); }
-		var margin = Math.max( 0, Math.min( 100, parseInt( $( '.ole-fc-margin' ).val(), 10 ) || 0 ) );
+	// Відрізок на графіку; перехід через Новий рік - двома сегментами.
+	function sliceOf( p ) {
+		var si = MMDD.indexOf( p.startMMDD );
+		var ei = MMDD.indexOf( p.endMMDD );
+		return ( ei < si ) ? [ [ si, 364 ], [ 0, ei ] ] : [ [ si, ei ] ];
+	}
 
-		// Два стабільні прогнози ТІЛЬКИ з даних опорного року (факт їх не змінює):
-		// на весь обраний період і до кінця поточного року.
-		var fcPeriod = C.forecast( C.rangeSum( s[ state.refYear ], p.startMMDD, p.endMMDD ), coef, margin );
-		var fcYear   = C.forecast( C.rangeSum( s[ state.refYear ], mmddOf( todayYMD() ), '12-31' ), coef, margin );
-		var weights = weightsMap();
-		// Придатні й прострочені партії - окремо: прострочене видно, але не продається.
-		var validBatches   = [];
-		var expiredBatches = [];
-		for ( var bi = 0; bi < state.data.batches.length; bi++ ) {
-			( state.data.batches[ bi ].expired ? expiredBatches : validBatches ).push( state.data.batches[ bi ] );
-		}
-		var stock        = C.stockTotal( validBatches, state.target, state.unit, weights );
-		var expiredStock = C.stockTotal( expiredBatches, state.target, state.unit, weights );
-		// Партії для цілі не ведуться - фолбек на склад WooCommerce (без даних про строки).
-		var targetHasBatches = state.data.batches.some( function ( b ) {
-			return 'product' === state.target.type || b.variation_id === state.target.id;
-		} );
-		var wcStock = null;
-		if ( ! targetHasBatches ) {
-			var wcSum = 0;
-			var wcAny = false;
-			for ( var vi = 0; vi < state.data.variations.length; vi++ ) {
-				var vv = state.data.variations[ vi ];
-				if ( 'variation' === state.target.type && vv.id !== state.target.id ) { continue; }
-				if ( null === vv.wc_stock || undefined === vv.wc_stock ) { continue; }
-				if ( 'kg' === state.unit ) {
-					if ( null === vv.weight_kg || undefined === vv.weight_kg ) { continue; }
-					wcSum += vv.wc_stock * vv.weight_kg;
-				} else {
-					wcSum += vv.wc_stock;
-				}
-				wcAny = true;
-			}
-			if ( wcAny ) { wcStock = wcSum; }
-		}
-		var effStock = ( null !== wcStock ) ? wcStock : stock;
-		// Рекомендація - ДО КІНЦЯ РОКУ: скільки з наявного реально встигне продатись
-		// (партія покриває лише попит до свого строку), решту треба докупити.
-		var yearEnd  = curYear() + '-12-31';
-		var demandTo = function ( expiryYMD ) {
-			var capped = ( expiryYMD > yearEnd ) ? yearEnd : expiryYMD;
-			if ( capped <= todayYMD() ) { return 0; }
-			return C.forecast( C.rangeSum( s[ state.refYear ], mmddOf( todayYMD() ), mmddOf( capped ) ), coef, margin );
-		};
-		var unitBatches = [];
-		for ( var ubi = 0; ubi < validBatches.length; ubi++ ) {
-			var vb = validBatches[ ubi ];
-			if ( 'variation' === state.target.type && vb.variation_id !== state.target.id ) { continue; }
-			var uq = vb.qty;
-			if ( 'kg' === state.unit ) {
-				var uw = weights[ vb.variation_id ];
-				if ( null === uw || undefined === uw ) { continue; }
-				uq = vb.qty * uw;
-			}
-			unitBatches.push( { qty: uq, expiry: vb.expiry } );
-		}
-		unitBatches.sort( function ( a, b ) { return a.expiry < b.expiry ? -1 : ( a.expiry > b.expiry ? 1 : 0 ); } );
-		var usable = ( null !== wcStock ) ? Math.min( wcStock, fcYear ) : C.usableStock( unitBatches, demandTo );
-		var buy    = Math.max( 0, fcYear - usable );
+	function marginValue() {
+		var $margin = $( '.ole-fc-margin' );
+		if ( ! $margin.val() ) { $margin.val( ORDELIST_FC.margin ); }
+		return Math.max( 0, Math.min( 100, parseInt( $margin.val(), 10 ) || 0 ) );
+	}
 
-		$out.empty().removeAttr( 'hidden' );
+	function renderResult( p, s, ci ) {
+		var T = ORDELIST_FC.i18n;
+		var margin = marginValue();
+		var refSeries = s[ state.refYear ];
+		// Обидва прогнози - ТІЛЬКИ з даних опорного року: факт їх не змінює.
+		var fcPeriod = C.forecast( C.rangeSum( refSeries, p.startMMDD, p.endMMDD ), ci.coef, margin );
+		var plan = C.purchase( state.data, state.target, state.unit, refSeries, todayYMD(), ci.coef, margin );
+
+		var $out = $( '.ole-fc-result' ).empty().removeAttr( 'hidden' );
 		// Факт поточного року за той самий відрізок - поруч із прогнозом, щоб було
 		// видно, наскільки прогноз схибив, і підкрутити коефіцієнт/резерв.
-		row( $out, ORDELIST_FC.i18n.soldPeriodL, fmt( C.rangeSum( s[ curYear() ], p.startMMDD, p.endMMDD ), state.unit ) );
-		row( $out, ORDELIST_FC.i18n.forecastPeriodL, fmt( fcPeriod, state.unit ) );
-		row( $out, ORDELIST_FC.i18n.forecastYearL, fmt( fcYear, state.unit ) );
-		row( $out, ORDELIST_FC.i18n.stockL, fmt( effStock, state.unit ) );
-		if ( expiredStock > 0 ) { row( $out, ORDELIST_FC.i18n.expiredL, fmt( expiredStock, state.unit ) ).addClass( 'ole-fc-expired' ); }
-		if ( null !== wcStock ) { note( $out, ORDELIST_FC.i18n.wcStockNote ); }
-		else if ( ! targetHasBatches ) { note( $out, ORDELIST_FC.i18n.noBatches ); }
-		if ( auto.refZero && state.coefAuto ) { note( $out, ORDELIST_FC.i18n.refZero ); }
+		row( $out, T.soldPeriodL, fmt( C.rangeSum( s[ curYear() ], p.startMMDD, p.endMMDD ), state.unit ) );
+		row( $out, T.forecastPeriodL, fmt( fcPeriod, state.unit ) );
+		row( $out, T.forecastYearL, fmt( plan.need, state.unit ) );
+		row( $out, T.stockL, fmt( plan.stock, state.unit ) );
+		if ( plan.expired > 0 ) { row( $out, T.expiredL, fmt( plan.expired, state.unit ) ).addClass( 'ole-fc-expired' ); }
+		if ( plan.fromShop ) { note( $out, T.wcStockNote ); }
+		else if ( ! plan.tracked ) { note( $out, T.noBatches ); }
+		if ( ci.auto.refZero && state.coefAuto ) { note( $out, T.refZero ); }
 		// У штуках округлюємо ВГОРУ - округлення вниз недозамовляє.
-		var buyShow = ( 'pcs' === state.unit ) ? Math.ceil( buy ) : buy;
-		var $buy = row( $out, ORDELIST_FC.i18n.buyL, fmt( buyShow, state.unit ) );
-		$buy.addClass( 'ole-fc-buy' );
-		if ( buy > 0 && null === wcStock && effStock - usable > 0.005 ) { note( $out, ORDELIST_FC.i18n.shortExpiry ); }
-		if ( p.capped ) { note( $out, ORDELIST_FC.i18n.periodCapped ); }
-		// У кг-режимі позначаємо варіації без ваги - вони рахуються лише в штуках.
-		// Кілька таких - згортаємо в один рядок, що розкривається (список імен усередині).
+		var buyShow = ( 'pcs' === state.unit ) ? Math.ceil( plan.buy ) : plan.buy;
+		row( $out, T.buyL, fmt( buyShow, state.unit ) ).addClass( 'ole-fc-buy' );
+		if ( plan.buy > 0 && ! plan.fromShop && plan.stock - plan.usable > 0.005 ) { note( $out, T.shortExpiry ); }
+		if ( p.capped ) { note( $out, T.periodCapped ); }
 		if ( 'kg' === state.unit ) {
-			var noW = [];
-			for ( var wi = 0; wi < state.data.variations.length; wi++ ) {
-				var wv = state.data.variations[ wi ];
-				if ( null === wv.weight_kg && ( 'product' === state.target.type || wv.id === state.target.id ) ) {
-					noW.push( wv.name );
-				}
-			}
-			if ( 1 === noW.length ) {
-				note( $out, noW[ 0 ] + ' - ' + ORDELIST_FC.i18n.noWeight );
-			} else if ( noW.length > 1 ) {
-				noteDetails( $out, ORDELIST_FC.i18n.noWeightMany.replace( '%s', noW.length ), noW.join( ', ' ) );
-			}
+			noteWithoutWeight( $out );
+			if ( 'product' === state.target.type && plan.buy > 0 ) { renderSplit( $out, plan.buy ); }
 		}
+	}
 
-		// Розбивка по варіаціях у штуках (лише в кг-режимі всього препарату).
-		if ( 'product' === state.target.type && 'kg' === state.unit && buy > 0 ) {
-			// Частки варіацій - за опорним роком на тому самому горизонті, що й рекомендація.
-			var split = C.variationSplit( buy, state.data.variations, state.refYear, mmddOf( todayYMD() ), '12-31' );
-			for ( var i = 0; i < split.length; i++ ) {
-				if ( split[ i ].pcs > 0 ) {
-					row( $out, nameOf( split[ i ].id ), split[ i ].pcs + ' ' + ORDELIST_FC.i18n.pcs ).addClass( 'ole-fc-split' );
-				}
-			}
+	// Варіації без ваги рахуються лише в штуках; кілька таких - в один рядок, що розкривається.
+	function noteWithoutWeight( $out ) {
+		var names = state.data.variations.filter( function ( v ) {
+			return null === v.weight_kg && C.ofTarget( state.target, v.id );
+		} ).map( function ( v ) { return v.name; } );
+		if ( 1 === names.length ) {
+			note( $out, names[ 0 ] + ' - ' + ORDELIST_FC.i18n.noWeight );
+		} else if ( names.length > 1 ) {
+			noteDetails( $out, ORDELIST_FC.i18n.noWeightMany.replace( '%s', names.length ), names.join( ', ' ) );
 		}
+	}
+
+	// Закупівля по варіаціях у штуках: частки - за опорним роком на тому самому горизонті.
+	function renderSplit( $out, buy ) {
+		C.variationSplit( buy, state.data.variations, state.refYear, mmddOf( todayYMD() ), '12-31' ).forEach( function ( part ) {
+			if ( part.pcs > 0 ) {
+				row( $out, nameOf( part.id ), part.pcs + ' ' + ORDELIST_FC.i18n.pcs ).addClass( 'ole-fc-split' );
+			}
+		} );
 	}
 
 	function nameOf( vid ) {

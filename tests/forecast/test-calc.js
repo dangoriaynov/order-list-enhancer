@@ -54,23 +54,41 @@ check( co0.value === 1 && co0.refZero === true, 'zero reference slice -> coeffic
 var coNeg = C.autoCoefficient( { '2025': { '01-10': 10 }, '2026': { '01-05': 2, '01-08': -5 } }, '2026', '2025', '06-01' );
 check( coNeg.value === 0 && coNeg.refZero === false, 'negative current-year net clamps coefficient to 0' );
 
-// ---- forecast / recommendation ----
+// ---- forecast ----
 check( Math.abs( C.forecast( 100, 0.5, 20 ) - 60 ) < 1e-9, 'forecast = slice * coef * (1+margin%)' );
-check( C.recommendation( 60, 45.5 ) === 14.5, 'recommendation subtracts stock' );
-check( C.recommendation( 10, 25 ) === 0, 'recommendation clamps at 0' );
 
-// ---- stockTotal / expiringBy ----
-var weights = { 10: 0.5, 11: null, 12: 1 };
-var batches = [
-	{ variation_id: 10, expiry: '2026-08-01', qty: 4 },  // 2 кг
-	{ variation_id: 11, expiry: '2026-08-01', qty: 3 },  // без ваги
-	{ variation_id: 12, expiry: '2026-09-15', qty: 1 },  // 1 кг
-	{ variation_id: 12, expiry: '2026-09-15', qty: 0 }   // порожня
-];
-check( C.stockTotal( batches, { type: 'product' }, 'kg', weights ) === 3, 'stock kg skips null weight + qty<=0' );
-check( C.stockTotal( batches, { type: 'product' }, 'pcs', weights ) === 8, 'stock pcs counts everything positive' );
-check( C.stockTotal( batches, { type: 'variation', id: 12 }, 'pcs', weights ) === 1, 'stock filters by variation' );
-check( C.expiringBy( batches, { type: 'product' }, 'kg', weights, '2026-08-01' ) === 2, 'expiringBy includes expiry == end' );
+// ---- purchase: скільки докупити до кінця року ----
+// Опорний рік: 10 шт у серпні, 20 у жовтні, 30 у грудні; сьогодні 01.07.2026.
+function plan( batches, over ) {
+	over = over || {};
+	var variations = [
+		{ id: 10, weight_kg: 0.5, wc_stock: 8 },
+		{ id: 11, weight_kg: null, wc_stock: 4 },
+		{ id: 12, weight_kg: 1, wc_stock: null }
+	];
+	return C.purchase( { variations: over.variations || variations, batches: batches }, over.target || { type: 'product' }, over.unit || 'pcs',
+		{ '03-01': 99, '08-15': 10, '10-15': 20, '12-15': 30 }, '2026-07-01', over.coef || 1, over.margin || 0 );
+}
+var good = { variation_id: 10, expiry: '2099-12-31', qty: 25 };
+var r = plan( [ good ] );
+check( r.need === 60 && r.stock === 25 && r.buy === 35, 'buys what the stock does not cover, only for the rest of the year' );
+check( plan( [ good ], { coef: 0.5, margin: 20 } ).need === 36, 'coefficient and margin apply to the need' );
+check( plan( [ { variation_id: 10, expiry: '2099-12-31', qty: 500 } ] ).buy === 0, 'more stock than needed - nothing to buy' );
+r = plan( [ good, { variation_id: 10, expiry: '2026-06-01', qty: 7, expired: true } ] );
+check( r.stock === 25 && r.expired === 7 && r.buy === 35, 'expired stock is shown but does not count' );
+r = plan( [ { variation_id: 10, expiry: '2026-09-01', qty: 25 } ] );
+check( r.stock === 25 && r.usable === 10 && r.buy === 50, 'a batch serves only the demand before its date' );
+r = plan( [ { variation_id: 12, expiry: '2099-12-31', qty: 40 }, { variation_id: 10, expiry: '2026-09-01', qty: 10 } ] );
+check( r.usable === 50, 'the batch that expires first is sold first, whatever the order in the list' );
+r = plan( [ good, { variation_id: 11, expiry: '2099-12-31', qty: 3 }, { variation_id: 12, expiry: '2099-12-31', qty: 2 } ], { unit: 'kg' } );
+check( r.stock === 14.5, 'kilograms leave out a variation without weight' );
+r = plan( [ good, { variation_id: 12, expiry: '2099-12-31', qty: 2 } ], { target: { type: 'variation', id: 12 } } );
+check( r.stock === 2 && r.tracked, 'one variation counts only its own batches' );
+r = plan( [] );
+check( r.fromShop && ! r.tracked && r.stock === 12 && r.buy === 48, 'without batches the shop stock is used' );
+check( plan( [], { unit: 'kg' } ).stock === 4, 'the shop stock in kilograms leaves out what has no weight' );
+r = plan( [], { target: { type: 'variation', id: 12 } } );
+check( ! r.fromShop && r.stock === 0 && r.buy === 60, 'no batches and no shop stock - everything is to be bought' );
 
 // ---- variationSplit ----
 var vs = [
@@ -107,12 +125,6 @@ var pjEnd = C.projection( pjCur, pjRef, '12-31', 2 );
 check( pjEnd[ 363 ] === null && pjEnd[ 364 ] === 15, 'today at year end -> single point' );
 var pjZero = C.projection( pjCur, pjRef, '01-02', 0 );
 check( pjZero[ 300 ] === 15, 'coefficient 0 -> flat projection' );
-
-// ---- futureSliceStart: купуємо лише на майбутню частину періоду ----
-check( C.futureSliceStart( '2026-01-01', '2026-07-18', '2026-07-17' ) === '2026-07-17', 'period spanning today -> starts today' );
-check( C.futureSliceStart( '2026-08-01', '2026-09-01', '2026-07-17' ) === '2026-08-01', 'fully future period -> keeps its start' );
-check( C.futureSliceStart( '2026-01-01', '2026-06-30', '2026-07-17' ) === null, 'fully past period -> null (nothing to buy)' );
-check( C.futureSliceStart( '2026-07-17', '2026-07-17', '2026-07-17' ) === '2026-07-17', 'single-day today period -> today' );
 
 // ---- usableStock: партія покриває лише попит, що настане до її строку ----
 var demandCurve = { '2026-09-01': 30, '2026-12-31': 100 }; // кумулятивний попит до дати

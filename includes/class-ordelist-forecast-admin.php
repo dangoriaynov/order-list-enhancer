@@ -58,8 +58,6 @@ class ORDELIST_Forecast_Admin extends ORDELIST_Admin_Page {
 					'noSales'   => __( 'No sales recorded for this product yet.', 'ordelist' ),
 					'projection' => __( 'projection', 'ordelist' ),
 					'refZero'   => __( 'Reference year has no sales in this slice - coefficient set to 1.', 'ordelist' ),
-					/* translators: %s: amount with unit, e.g. "3 kg". */
-					'expiring'  => __( 'of which %s expires before the period ends', 'ordelist' ),
 					'forecastPeriodL' => __( 'Forecast for the period', 'ordelist' ),
 					'forecastYearL'   => __( 'Forecast to the end of the year', 'ordelist' ),
 					'stockL'    => __( 'Sellable stock', 'ordelist' ),
@@ -77,7 +75,6 @@ class ORDELIST_Forecast_Admin extends ORDELIST_Admin_Page {
 					'soldPeriodL'  => __( 'Sold in the period', 'ordelist' ),
 					'save'         => __( 'Save', 'ordelist' ),
 					'saved'        => __( 'Saved.', 'ordelist' ),
-					'periodPast'   => __( 'The period started in the past - the forecast and recommendation cover only the days from today to its end.', 'ordelist' ),
 				),
 			)
 		);
