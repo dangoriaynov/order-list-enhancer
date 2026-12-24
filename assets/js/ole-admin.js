@@ -206,13 +206,8 @@
 	function filtersInUse() {
 		var neutral = { page: 1, post_type: 1, paged: 1, orderby: 1, order: 1, status: 1,
 			action: 1, action2: 1, filter_action: 1, _wpnonce: 1, _wp_http_referer: 1 };
-		var query = String( ( window.location && window.location.search ) || '' ).replace( /^\?/, '' );
-		var used  = false;
-		query.split( '&' ).forEach( function ( pair ) {
-			if ( ! pair ) { return; }
-			var bits  = pair.split( '=' );
-			var key   = decodeURIComponent( bits[ 0 ] || '' );
-			var value = decodeURIComponent( ( bits[ 1 ] || '' ).replace( /\+/g, ' ' ) );
+		var used = false;
+		new URLSearchParams( ( window.location && window.location.search ) || '' ).forEach( function ( value, key ) {
 			if ( neutral[ key ] || '' === value || '-1' === value || '0' === value ) { return; }
 			used = true;
 		} );
@@ -534,7 +529,8 @@
 		var map = {};
 		Array.prototype.forEach.call( sel.options, function ( op ) {
 			if ( ! op.value || '-1' === op.value ) { return; }
-			map[ op.value ] = ( op.textContent || '' ).trim();
+			// Както го пази сървърът, иначе всяко отваряне на списъка би го записвало наново.
+			map[ op.value ] = ( op.textContent || '' ).replace( /[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '' ).replace( /\s+/g, ' ' ).trim();
 		} );
 		return map;
 	}
