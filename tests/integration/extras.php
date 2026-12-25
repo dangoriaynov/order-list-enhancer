@@ -256,3 +256,25 @@ it( 'an order whose payment is tried again is split again', function () {
 	same( array( $base->get_id(), $part->get_id() ), array_column( lines( $again ), 0 ), 'products' );
 	same( '10.00', $again->get_total(), 'order total' );
 } );
+
+it( 'an order created over the API is split as well, one edited there is not', function () {
+	wp_set_current_user( username_exists( 'admin' ) );
+	$combo = product( 'Combo', 10 );
+	$base  = product( 'Base', 7, array( 'manage_stock' => true, 'stock_quantity' => 50 ) );
+	$part  = product( 'Part', 2, array( 'manage_stock' => true, 'stock_quantity' => 100 ) );
+	map_combo( $combo, $base, $part->get_id() );
+	$api = function ( $method, $path, array $body ) {
+		$request = new WP_REST_Request( $method, '/wc/v3/orders' . $path );
+		$request->set_body_params( $body );
+		return rest_do_request( $request )->get_data();
+	};
+	$said = $api( 'POST', '', array( 'status' => 'pending', 'line_items' => array( array( 'product_id' => $combo->get_id(), 'quantity' => 2 ) ) ) );
+	same( array( $base->get_id(), $part->get_id() ), array_column( $said['line_items'], 'product_id' ), 'products in the answer' );
+	same( '20.00', $said['total'], 'order total' );
+	$api( 'PUT', '/' . $said['id'], array( 'status' => 'processing' ) );
+	same( array( 48, 98 ), array( wc_get_product( $base->get_id() )->get_stock_quantity(), wc_get_product( $part->get_id() )->get_stock_quantity() ), 'stock of base, part' );
+
+	$old = order( array( array( $combo ) ) );
+	$api( 'PUT', '/' . $old->get_id(), array( 'customer_note' => 'n' ) );
+	same( array( $combo->get_id() ), array_column( lines( $old ), 0 ), 'an older order edited' );
+} );

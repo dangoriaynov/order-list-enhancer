@@ -14,6 +14,7 @@ class ORDELIST_Extras {
 	public static function init() {
 		add_action( 'woocommerce_checkout_order_processed', array( __CLASS__, 'on_order_processed' ), 20, 1 );
 		add_action( 'woocommerce_store_api_checkout_order_processed', array( __CLASS__, 'on_order_processed' ), 20, 1 );
+		add_action( 'woocommerce_rest_insert_shop_order_object', array( __CLASS__, 'on_api_order' ), 20, 3 );
 		add_action( 'woocommerce_after_order_itemmeta', array( __CLASS__, 'render_item_provenance' ), 10, 2 );
 		add_filter( 'woocommerce_hidden_order_itemmeta', array( __CLASS__, 'hidden_itemmeta' ) );
 		add_filter( 'woocommerce_order_actions', array( __CLASS__, 'order_actions' ) );
@@ -24,6 +25,13 @@ class ORDELIST_Extras {
 		$order = ( $order instanceof WC_Order ) ? $order : wc_get_order( $order );
 		if ( $order ) {
 			self::convert( $order );
+		}
+	}
+
+	/** Замовлення, створене через API (чат-бот, застосунок), хуків оформлення не проходить. */
+	public static function on_api_order( $order, $request, $creating ) {
+		if ( $creating ) {
+			self::on_order_processed( $order );
 		}
 	}
 
