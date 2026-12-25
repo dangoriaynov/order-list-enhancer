@@ -202,10 +202,12 @@
 	}
 
 	// Is anything filtered right now? Paging, sorting and the status tabs are not filters - they are
-	// where you are in the list, and folding them away hides nothing.
+	// where you are in the list, and folding them away hides nothing. Nor is where to search
+	// (search-filter, sent with every form) or the report of a finished bulk action.
 	function filtersInUse() {
 		var neutral = { page: 1, post_type: 1, paged: 1, orderby: 1, order: 1, status: 1,
-			action: 1, action2: 1, filter_action: 1, _wpnonce: 1, _wp_http_referer: 1 };
+			action: 1, action2: 1, filter_action: 1, _wpnonce: 1, _wp_http_referer: 1,
+			post_status: 1, 'search-filter': 1, bulk_action: 1, changed: 1, ids: 1 };
 		var used = false;
 		new URLSearchParams( ( window.location && window.location.search ) || '' ).forEach( function ( value, key ) {
 			if ( neutral[ key ] || '' === value || '-1' === value || '0' === value ) { return; }

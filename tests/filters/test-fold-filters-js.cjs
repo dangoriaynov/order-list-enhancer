@@ -109,6 +109,15 @@ ck( s.toggle && -1 === classesOf( s.toggle ).indexOf( 'ole-filters-on' ), 'and t
 s = run( { query: '?page=wc-orders&m=0&_customer_user=&filter_action=Filter' } );
 ck( s.box && 'none' === s.box.style.display, 'empty filter values are not a filter' );
 
+s = run( { query: '?page=wc-orders&s=&search-filter=all&m=0&_customer_user=&filter_action=Filter' } );
+ck( s.box && 'none' === s.box.style.display, 'where to search is not a filter while nothing is searched' );
+
+s = run( { query: '?page=wc-orders&paged=1&bulk_action=marked_completed&changed=2&ids=11,12' } );
+ck( s.box && 'none' === s.box.style.display, 'the report of a bulk action is not a filter' );
+
+s = run( { query: '?post_type=shop_order&post_status=wc-processing' } );
+ck( s.box && 'none' === s.box.style.display, 'nor are the status tabs of the posts-based list' );
+
 s = run( { query: '?page=wc-orders&s=100%' } );
 ck( s.box && 'none' !== s.box.style.display, 'a stray % in the address does not stop the page' );
 
