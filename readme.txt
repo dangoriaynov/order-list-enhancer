@@ -4,7 +4,7 @@ Tags: woocommerce, orders, admin, duplicate orders, customers
 Requires at least: 6.2
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.81
+Stable tag: 1.0.82
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -83,6 +83,11 @@ No. It only reads orders in your admin and renders the UI locally.
 9. Print consumables: sticker and instruction-sheet stock, drawn down per order, with low-stock alerts.
 
 == Changelog ==
+
+= 1.0.82 =
+* Combos and extras are now split into product lines in orders created over the REST API too, not only at checkout. Older orders stay as they are.
+* Fixed: the folded search and filters no longer open, marked as in use, when nothing is filtered.
+* The bulk actions menu is saved for the settings page only when it has changed, not each time the orders list is opened.
 
 = 1.0.81 =
 * Fixed: with a block theme, a returning customer saw a technical code instead of the repeat-order question at checkout and could not place the order.
